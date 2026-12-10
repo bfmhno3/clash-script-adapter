@@ -95,7 +95,8 @@ async function build() {
   const srcRoot = path.resolve('src');
 
   if (!fs.existsSync(srcDir)) {
-    console.error(`错误: 源代码目录 ${srcDir} 不存在。`);
+    console.error(`Error: source directory ${srcDir} does not exist.`);
+    process.exitCode = 1;
     return;
   }
 
@@ -105,7 +106,8 @@ async function build() {
   const jsFiles = items.filter(item => item.isFile() && item.name.endsWith('.js')).map(item => item.name);
 
   if (jsFiles.length === 0) {
-    console.log(`在 ${srcDir} 目录中没有找到入口 .js 文件。`);
+    console.error(`No entry .js files found in ${srcDir}.`);
+    process.exitCode = 1;
     return;
   }
 
@@ -139,37 +141,41 @@ async function build() {
       const featuresPath = path.join(srcDir, '..', 'features', `${baseName}.js`);
       const { features } = await import(pathToFileURL(path.resolve(featuresPath)).href);
 
-      // 1. 使用 esbuild 将依赖打包（类似于 C 语言的 include 和链接）
+      // 1. Bundle dependencies with esbuild.
       const bundleResult = await esbuild.build({
         entryPoints: [filePath],
         bundle: true,
-        format: 'esm', // 输出 ES Module 格式
+        format: 'esm',
         target: 'es2020',
         write: false,
         plugins: [createFeaturePlugin(features, srcRoot)],
       });
 
-      // 提取打包后的原代码
+      // Extract the bundled source.
       let code = bundleResult.outputFiles[0].text;
-      
-      // 注意：由于 Clash 不支持 ES 规范的 export 关键字，我们需要把 esbuild 输出的尾部 export 清理掉
-      // 只要你在顶层保留了 function main，它依然能在全局作用域被 Clash 调用
+      // Clash does not support ES `export`, so strip esbuild's trailing export.
+      // The top-level `function main` stays callable from the global scope.
       code = code.replace(/export\s*\{[^}]*\};?/g, '');
 
-      // 2. 将打包后的巨大代码输入给 Terser 压缩
+      // 2. Minify the bundle with Terser.
       const result = await minify(code, options);
 
       if (result.error) {
-        console.error(`压缩文件 ${file} 失败:`, result.error);
+        console.error(`Failed to minify ${file}:`, result.error);
+        process.exitCode = 1;
         continue;
       }
 
       fs.writeFileSync(path.join(distDir, minifiedFileName), result.code);
-      console.log(`编译打包成功：${file} -> ${path.join(distDir, minifiedFileName)}`);
+      console.log(`Built ${file} -> ${path.join(distDir, minifiedFileName)}`);
     } catch (err) {
-      console.error(`处理文件 ${file} 时发生异常:`, err);
+      console.error(`Failed to process ${file}:`, err);
+      process.exitCode = 1;
     }
   }
 }
 
-build();
+build().catch(err => {
+  console.error(err);
+  process.exitCode = 1;
+});
