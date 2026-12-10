@@ -51,8 +51,12 @@ const SOCIAL_RULES = [
   'GEOSITE,category-speedtest,' + GROUP.SPEEDTEST,
   'GEOSITE,apple,' + GROUP.APPLE,
   'GEOSITE,microsoft,' + GROUP.MICROSOFT,
+  'GEOSITE,googlefcm,' + GROUP.FCM,
   'GEOSITE,google,' + GROUP.GOOGLE,
   'GEOSITE,tiktok,' + GROUP.TIKTOK,
+  // The @cn rule keeps domestic shops direct before the proxied e-commerce rule.
+  'GEOSITE,category-ecommerce@cn,' + GROUP.DIRECT,
+  'GEOSITE,category-ecommerce,' + GROUP.ECOMMERCE,
   'GEOSITE,category-entertainment,' + GROUP.MEDIA,
   'GEOSITE,gfw,' + GROUP.MANUAL,
   'RULE-SET,telegram,' + GROUP.IM + ',no-resolve',
@@ -70,6 +74,9 @@ const GAMING_RULES = [
 
 // ====== Special service rules ======
 const SPECIAL_RULES = [
+  'GEOSITE,talkatone,' + GROUP.TALKATONE,
+  'GEOSITE,onedrive,' + GROUP.ONEDRIVE,
+  'GEOSITE,category-pt,' + GROUP.PT,
   'GEOSITE,paypal,' + GROUP.PAYPAL,
 ];
 
@@ -92,6 +99,10 @@ function buildP2pRules(platform) {
     'AND,((NETWORK,UDP),(DST-PORT,41641/9993)),DIRECT',
   ];
 }
+
+// Traffic on other ports (BT, games, P2P) stays off the airport by default.
+const NON_STANDARD_PORT_RULE =
+  'NOT,((DST-PORT,80/443/8080/8443)),' + GROUP.NON_STD;
 
 // ====== Tail rules (always included) ======
 // China-direct rules plus MATCH; MATCH must stay last.
@@ -148,10 +159,12 @@ export function buildRules(features, platform, logger = null) {
     ...buildBasicRules(GROUP.MANUAL),
     ...(features.rules.streaming ? STREAMING_RULES : []),
     ...(features.rules.ai ? buildAiRules(GROUP.AI) : []),
+    // Special rules precede social so OneDrive wins over the microsoft GEOSITE.
+    ...(features.rules.special ? SPECIAL_RULES : []),
     ...(features.rules.social ? SOCIAL_RULES : []),
     ...(features.rules.gaming ? GAMING_RULES : []),
-    ...(features.rules.special ? SPECIAL_RULES : []),
     ...(features.rules.p2pDirect ? buildP2pRules(platform) : []),
+    NON_STANDARD_PORT_RULE,
     ...TAIL_RULES,
   ];
 

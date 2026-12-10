@@ -292,6 +292,12 @@ export function buildProxyGroups(regions, safeProxies, features, logger = null) 
     }
 
     groups.push({
+      name: GROUP.SPEEDTEST,
+      type: 'select',
+      proxies: [GROUP.DIRECT, GROUP.MANUAL, ...allProxies, ...safeProxies],
+    });
+
+    groups.push({
       name: GROUP.GITHUB,
       type: 'select',
       proxies: [
@@ -444,12 +450,7 @@ export function buildProxyGroups(regions, safeProxies, features, logger = null) 
     }
   }
 
-  // Speedtest, final fallback, and non-standard ports.
-  groups.push({
-    name: GROUP.SPEEDTEST,
-    type: 'select',
-    proxies: [GROUP.DIRECT, GROUP.MANUAL, ...allProxies, ...safeProxies],
-  });
+  // Final fallback and non-standard ports.
   groups.push({
     name: GROUP.CATCH_ALL,
     type: 'select',

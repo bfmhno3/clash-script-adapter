@@ -275,4 +275,20 @@ describe('buildRules stable egress', () => {
       }
     }
   });
+
+  it('routes onedrive before microsoft and fcm before google', () => {
+    const rules = buildRules(ALL_ON, 'linux');
+    const at = prefix => rules.findIndex(rule => rule.startsWith(prefix));
+    assert.ok(at('GEOSITE,onedrive,') < at('GEOSITE,microsoft,'));
+    assert.ok(at('GEOSITE,googlefcm,') < at('GEOSITE,google,'));
+    assert.ok(at('GEOSITE,category-ecommerce@cn,') < at('GEOSITE,category-ecommerce,'));
+  });
+
+  it('places the non-standard port rule right before the tail rules', () => {
+    const rules = buildRules(ALL_OFF, 'linux');
+    assert.equal(
+      rules[rules.length - 4],
+      'NOT,((DST-PORT,80/443/8080/8443)),' + GROUP.NON_STD
+    );
+  });
 });
