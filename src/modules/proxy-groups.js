@@ -168,13 +168,13 @@ function filterRegionGroups(regionGroups, prunedRegionGroupNames) {
   ));
 }
 
-function removePrunedRegionReferences(proxies, prunedRegionGroupNames) {
-  if (prunedRegionGroupNames.length === 0) {
+function removeMissingRegionReferences(proxies, missingRegionGroupNames) {
+  if (missingRegionGroupNames.length === 0) {
     return proxies;
   }
 
   return proxies.filter(proxy => (
-    prunedRegionGroupNames.indexOf(proxy) === -1
+    missingRegionGroupNames.indexOf(proxy) === -1
   ));
 }
 
@@ -461,9 +461,12 @@ export function buildProxyGroups(regions, safeProxies, features, logger = null) 
     proxies: [GROUP.DIRECT, GROUP.CATCH_ALL],
   });
 
+  const missingRegionGroupNames = Object.values(REGION_GROUP_MAP).filter(name => (
+    !regionGroups.some(group => group.name === name)
+  ));
   const prunedGroups = groups.map(group => ({
     ...group,
-    proxies: removePrunedRegionReferences(group.proxies, prunedRegionGroupNames),
+    proxies: removeMissingRegionReferences(group.proxies, missingRegionGroupNames),
   }));
 
   const result = prunedGroups.map(group => ({
@@ -483,6 +486,7 @@ export function buildProxyGroups(regions, safeProxies, features, logger = null) 
       groupCount: result.length,
       regionGroupCount: regionGroups.length,
       prunedRegionGroupCount: prunedRegionGroupNames.length,
+      missingRegionReferenceCount: missingRegionGroupNames.length,
       safeProxyCount: safeProxies.length,
       social: features?.proxyGroups?.social === true,
       special: features?.proxyGroups?.special === true,

@@ -393,3 +393,20 @@ describe('buildProxyGroups stable egress', () => {
     ]);
   });
 });
+
+describe('buildProxyGroups with the lite region set', () => {
+  it('drops references to regional groups that are not generated', () => {
+    const regions = { hk: ['HK01'], us: ['US01'], jp: ['JP01'] };
+    const groups = buildProxyGroups(regions, [], {
+      regions: { core: ['hk', 'us', 'jp'], extended: [], special: [] },
+      proxyGroups: { basic: true, regional: true, streaming: true },
+    });
+
+    for (const group of groups) {
+      assert.equal(group.proxies.includes(GROUP.SG), false, `${group.name} -> SG`);
+      assert.equal(group.proxies.includes(GROUP.TW), false, `${group.name} -> TW`);
+    }
+    const bahamut = groups.find(group => group.name === GROUP.BAHAMUT);
+    assert.deepEqual(bahamut.proxies, [GROUP.DIRECT, GROUP.MANUAL]);
+  });
+});
