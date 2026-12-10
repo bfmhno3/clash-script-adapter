@@ -109,7 +109,7 @@ describe('applyNetworkFeatures', () => {
     assert.equal(config.ntp.enable, true);
   });
 
-  it('removes disabled network blocks from the incoming config', () => {
+  it('keeps tun disabled and removes other disabled network blocks', () => {
     const config = {
       tun: { enable: true },
       sniffer: { enable: true },

@@ -46,5 +46,6 @@ export const features = {
     social: true,
     gaming: true,
     special: true,
+    p2pDirect: true,  // Tailscale/ZeroTier daemon and port rules go DIRECT
   },
 };

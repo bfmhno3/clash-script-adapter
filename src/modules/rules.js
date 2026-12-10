@@ -73,6 +73,26 @@ const SPECIAL_RULES = [
   'GEOSITE,paypal,' + GROUP.PAYPAL,
 ];
 
+// ====== P2P and overlay network rules ======
+// Daemon processes of overlay networks must reach peers directly. Android
+// gets no process rules: it allows one active VPN, so the clients cannot
+// run next to Tailscale there.
+const P2P_PROCESS_NAMES = {
+  windows: ['tailscaled.exe', 'zerotier-one_x64.exe'],
+  macos: ['tailscaled', 'zerotier-one'],
+  linux: ['tailscaled', 'zerotier-one'],
+  android: [],
+  unknown: ['tailscaled', 'tailscaled.exe', 'zerotier-one', 'zerotier-one_x64.exe'],
+};
+
+// Builtin DIRECT keeps the rules valid in presets without a Direct group.
+function buildP2pRules(platform) {
+  return [
+    ...(P2P_PROCESS_NAMES[platform] || []).map(name => 'PROCESS-NAME,' + name + ',DIRECT'),
+    'AND,((NETWORK,UDP),(DST-PORT,41641/9993)),DIRECT',
+  ];
+}
+
 // ====== Tail rules (always included) ======
 // China-direct rules plus MATCH; MATCH must stay last.
 const TAIL_RULES = [
@@ -86,7 +106,7 @@ const TAIL_RULES = [
 // capture AI hostnames; everything unmatched still exits the fixed node.
 // Direct targets use the builtin DIRECT outbound: the fixed-egress config
 // ships no dedicated Direct selector, so no rule can be switched away from it.
-function buildStableRules() {
+function buildStableRules(platform, features) {
   return [
     ...buildBasicRules(GROUP.STABLE, 'DIRECT'),
     ...buildAiRules(GROUP.STABLE),
@@ -95,6 +115,7 @@ function buildStableRules() {
     'DOMAIN-SUFFIX,cognitiveservices.azure.com,' + GROUP.STABLE,
     'GEOSITE,apple,' + GROUP.APPLE,
     'GEOSITE,microsoft,' + GROUP.MICROSOFT,
+    ...(features.rules.p2pDirect ? buildP2pRules(platform) : []),
     'GEOSITE,cn,DIRECT',
     'RULE-SET,cn-ip,DIRECT,no-resolve',
     'MATCH,' + GROUP.STABLE,
@@ -109,10 +130,12 @@ function buildStableRules() {
  */
 export function buildRules(features, platform, logger = null) {
   if (features?.rules?.stableEgress) {
-    const rules = buildStableRules();
+    const rules = buildStableRules(platform, features);
     if (logger) {
       logger.info('rules-built', {
         mode: 'stable',
+        p2pDirect: features.rules.p2pDirect === true,
+        p2pRuleCount: features.rules.p2pDirect ? buildP2pRules(platform).length : 0,
         platform,
         ruleCount: rules.length,
         stableEgress: true,
@@ -128,6 +151,7 @@ export function buildRules(features, platform, logger = null) {
     ...(features.rules.social ? SOCIAL_RULES : []),
     ...(features.rules.gaming ? GAMING_RULES : []),
     ...(features.rules.special ? SPECIAL_RULES : []),
+    ...(features.rules.p2pDirect ? buildP2pRules(platform) : []),
     ...TAIL_RULES,
   ];
 
@@ -135,6 +159,8 @@ export function buildRules(features, platform, logger = null) {
     logger.info('rules-built', {
       ai: features.rules.ai,
       gaming: features.rules.gaming,
+      p2pDirect: features.rules.p2pDirect === true,
+      p2pRuleCount: features.rules.p2pDirect ? buildP2pRules(platform).length : 0,
       platform,
       ruleCount: rules.length,
       social: features.rules.social,

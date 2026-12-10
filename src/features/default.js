@@ -46,5 +46,6 @@ export const features = {
     social: true,     // 社交/通讯/Google/Apple/Microsoft 分流规则
     gaming: true,     // 游戏分流规则
     special: false,   // Excludes Talkatone, OneDrive, PT, and PayPal rules
+    p2pDirect: true,  // Tailscale/ZeroTier daemon and port rules go DIRECT
   },
 };

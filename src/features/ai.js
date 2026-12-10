@@ -48,5 +48,6 @@ export const features = {
     special: false,
     // stableEgress includes AI-first rules and a fixed MATCH target.
     stableEgress: true,
+    p2pDirect: true,  // Tailscale/ZeroTier daemon and port rules go DIRECT
   },
 };

@@ -80,7 +80,8 @@ describe('module logging', () => {
     assert.equal(rulesCall.level, 'info');
     assert.equal(rulesCall.context.platform, 'windows');
     assert.equal(rulesCall.context.ruleCount, rules.length);
-    assert.equal(rules.some(rule => rule.startsWith('PROCESS-NAME,')), false);
+    assert.equal(rulesCall.context.p2pDirect, true);
+    assert.equal(rulesCall.context.p2pRuleCount, 3);
 
     const groupLogger = createSpyLogger();
     const regions = getRegionProxies(['HK01-private', 'US01-secret']);

@@ -3,11 +3,12 @@ import assert from 'node:assert/strict';
 
 import { buildRules } from '../src/modules/rules.js';
 import { GROUP, buildProxyGroups } from '../src/modules/proxy-groups.js';
+import { getRuleTarget } from './helpers/config-integrity.mjs';
 
 const ALL_ON = {
   rules: {
     basic: true, streaming: true, ai: true, social: true,
-    gaming: true, special: true,
+    gaming: true, special: true, p2pDirect: true,
   },
 };
 
@@ -124,11 +125,30 @@ describe('buildRules', () => {
     assert.ok(!off.some(r => r.includes('paypal')));
   });
 
-  it('does not generate PROCESS-NAME rules for any platform', () => {
-    for (const platform of ['windows', 'macos', 'linux', 'android', 'unknown']) {
-      const rules = buildRules(ALL_ON, platform);
-      assert.ok(!rules.some(r => r.startsWith('PROCESS-NAME,')), platform);
+  it('generates only DIRECT P2P daemon PROCESS-NAME rules per platform', () => {
+    const expected = {
+      windows: ['tailscaled.exe', 'zerotier-one_x64.exe'],
+      macos: ['tailscaled', 'zerotier-one'],
+      linux: ['tailscaled', 'zerotier-one'],
+      android: [],
+      unknown: ['tailscaled', 'tailscaled.exe', 'zerotier-one', 'zerotier-one_x64.exe'],
+    };
+    for (const platform of Object.keys(expected)) {
+      const names = buildRules(ALL_ON, platform)
+        .filter(r => r.startsWith('PROCESS-NAME,'))
+        .map(r => {
+          const [, name, target] = r.split(',');
+          assert.equal(target, 'DIRECT', `${platform}: ${r}`);
+          return name;
+        });
+      assert.deepEqual(names, expected[platform], platform);
     }
+  });
+
+  it('adds the P2P UDP port rule only when p2pDirect is on', () => {
+    const portRule = 'AND,((NETWORK,UDP),(DST-PORT,41641/9993)),DIRECT';
+    assert.ok(buildRules(ALL_ON, 'linux').includes(portRule));
+    assert.ok(!buildRules(ALL_OFF, 'linux').includes(portRule));
   });
 
   it('all features on produces more rules than all off', () => {
@@ -141,8 +161,7 @@ describe('buildRules', () => {
     const groupValues = new Set(Object.values(GROUP));
     const rules = buildRules(ALL_ON);
     for (const rule of rules) {
-      const parts = rule.split(',');
-      const groupPart = parts.length >= 3 ? parts[2]?.trim() : parts[1]?.trim();
+      const groupPart = getRuleTarget(rule)?.trim();
       if (groupPart) {
         const group = groupPart.replace(/,no-resolve$/, '');
         assert.ok(
@@ -161,8 +180,7 @@ describe('buildRules', () => {
     const rules = buildRules(ALL_ON, 'windows');
 
     for (const rule of rules) {
-      const parts = rule.split(',');
-      const groupPart = parts.length >= 3 ? parts[2]?.trim() : parts[1]?.trim();
+      const groupPart = getRuleTarget(rule)?.trim();
       if (groupPart) {
         assert.ok(
           generatedGroupNames.has(groupPart) || groupPart === 'DIRECT' || groupPart === 'REJECT',
@@ -248,8 +266,7 @@ describe('buildRules stable egress', () => {
     const rules = buildRules(STABLE, 'windows');
 
     for (const rule of rules) {
-      const parts = rule.split(',');
-      const groupPart = (parts.length >= 3 ? parts[2] : parts[1])?.trim();
+      const groupPart = getRuleTarget(rule)?.trim();
       if (groupPart) {
         assert.ok(
           generatedGroupNames.has(groupPart) || groupPart === 'DIRECT' || groupPart === 'REJECT',
