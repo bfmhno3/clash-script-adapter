@@ -36,6 +36,7 @@ export const features = {
     gaming: true,
     special: true,    // Includes Talkatone, OneDrive, PayPal, and PT sites
     pruneEmptyRegions: true,
+    adBlock: true,  // REJECT/DIRECT selector for ad domains
   },
 
   // 规则选择：全部开启
@@ -47,5 +48,7 @@ export const features = {
     gaming: true,
     special: true,
     p2pDirect: true,  // Tailscale/ZeroTier daemon and port rules go DIRECT
+    adBlock: true,  // category-ads-all routed to the Ad Block selector
+    youtubeQuicBlock: true,  // Reject YouTube QUIC so it falls back to TCP
   },
 };

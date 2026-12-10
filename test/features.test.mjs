@@ -171,6 +171,22 @@ describe('features/ai.js', () => {
   });
 });
 
+describe('ad block and YouTube QUIC flags', () => {
+  it('match the preset table', () => {
+    const expected = {
+      lite: [liteFeatures, false, true],
+      default: [defaultFeatures, true, true],
+      full: [fullFeatures, true, true],
+      ai: [aiFeatures, false, false],
+    };
+    for (const [name, [f, adBlock, quic]] of Object.entries(expected)) {
+      assert.equal(f.proxyGroups.adBlock, adBlock, `${name}: proxyGroups.adBlock`);
+      assert.equal(f.rules.adBlock, adBlock, `${name}: rules.adBlock`);
+      assert.equal(f.rules.youtubeQuicBlock, quic, `${name}: youtubeQuicBlock`);
+    }
+  });
+});
+
 describe('features consistency', () => {
   it('all presets expose a boolean dns.strict switch', () => {
     for (const [name, f] of Object.entries({ full: fullFeatures, default: defaultFeatures, lite: liteFeatures, ai: aiFeatures })) {

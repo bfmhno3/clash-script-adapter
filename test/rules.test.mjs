@@ -291,4 +291,18 @@ describe('buildRules stable egress', () => {
       'NOT,((DST-PORT,80/443/8080/8443)),' + GROUP.NON_STD
     );
   });
+
+  it('routes ads to the Ad Block selector and rejects YouTube QUIC when enabled', () => {
+    const rules = buildRules({
+      rules: { ...ALL_ON.rules, adBlock: true, youtubeQuicBlock: true },
+    }, 'linux');
+    const quic = 'AND,((NETWORK,UDP),(DST-PORT,443),(GEOSITE,youtube)),REJECT';
+    const youtube = rules.findIndex(rule => rule.startsWith('GEOSITE,youtube,'));
+
+    assert.ok(rules.includes('GEOSITE,category-ads-all,' + GROUP.ADBLOCK));
+    assert.ok(rules.indexOf(quic) !== -1 && rules.indexOf(quic) < youtube);
+    assert.equal(getRuleTarget(quic), 'REJECT');
+    assert.ok(!buildRules(ALL_ON, 'linux').includes(quic));
+    assert.ok(!buildRules(ALL_ON, 'linux').some(rule => rule.includes('category-ads-all')));
+  });
 });

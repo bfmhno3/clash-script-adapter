@@ -21,6 +21,9 @@ function buildBasicRules(proxyTarget, directTarget = GROUP.DIRECT) {
   ];
 }
 
+const YOUTUBE_QUIC_REJECT_RULE =
+  'AND,((NETWORK,UDP),(DST-PORT,443),(GEOSITE,youtube)),REJECT';
+
 // ====== Streaming rules ======
 const STREAMING_RULES = [
   'GEOSITE,youtube,' + GROUP.YOUTUBE,
@@ -157,6 +160,11 @@ export function buildRules(features, platform, logger = null) {
 
   const rules = [
     ...buildBasicRules(GROUP.MANUAL),
+    ...(features.rules.adBlock ? ['GEOSITE,category-ads-all,' + GROUP.ADBLOCK] : []),
+    // Rejecting QUIC makes YouTube fall back to TCP/TLS, which stays stable
+    // on airports with missing or throttled UDP.
+    ...(features.rules.streaming && features.rules.youtubeQuicBlock ?
+      [YOUTUBE_QUIC_REJECT_RULE] : []),
     ...(features.rules.streaming ? STREAMING_RULES : []),
     ...(features.rules.ai ? buildAiRules(GROUP.AI) : []),
     // Special rules precede social so OneDrive wins over the microsoft GEOSITE.
@@ -170,6 +178,7 @@ export function buildRules(features, platform, logger = null) {
 
   if (logger) {
     logger.info('rules-built', {
+      adBlock: features.rules.adBlock === true,
       ai: features.rules.ai,
       gaming: features.rules.gaming,
       p2pDirect: features.rules.p2pDirect === true,
@@ -179,6 +188,7 @@ export function buildRules(features, platform, logger = null) {
       social: features.rules.social,
       special: features.rules.special,
       streaming: features.rules.streaming,
+      youtubeQuicBlock: features.rules.youtubeQuicBlock === true,
     });
   }
 

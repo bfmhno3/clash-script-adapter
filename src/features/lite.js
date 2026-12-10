@@ -36,6 +36,7 @@ export const features = {
     gaming: false,    // 不含游戏组
     special: false,   // 不含特殊组
     pruneEmptyRegions: false,
+    adBlock: false,  // REJECT/DIRECT selector for ad domains
   },
 
   // 规则选择：仅基础 + 流媒体
@@ -47,5 +48,7 @@ export const features = {
     gaming: false,
     special: false,
     p2pDirect: true,  // Tailscale/ZeroTier daemon and port rules go DIRECT
+    adBlock: false,  // category-ads-all routed to the Ad Block selector
+    youtubeQuicBlock: true,  // Reject YouTube QUIC so it falls back to TCP
   },
 };

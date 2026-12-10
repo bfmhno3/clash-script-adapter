@@ -4,6 +4,7 @@ export const GROUP = {
   MANUAL: '🚀 Manual Select',
   DIRECT: '🎯 Direct',
   STABLE: '🔒 Fixed Exit',
+  ADBLOCK: '🛑 Ad Block',
   CATCH_ALL: '🐟 Final',
   NON_STD: '🔀 Non-Standard Ports',
   // Regional groups
@@ -272,6 +273,15 @@ export function buildProxyGroups(regions, safeProxies, features, logger = null) 
     },
   ];
 
+  // REJECT comes first so ads are blocked by default; users can switch to DIRECT.
+  if (features?.proxyGroups?.adBlock) {
+    groups.push({
+      name: GROUP.ADBLOCK,
+      type: 'select',
+      proxies: ['REJECT', 'DIRECT'],
+    });
+  }
+
   // Social and common services.
   if (features?.proxyGroups?.social) {
     const socialGroups = [
@@ -490,6 +500,7 @@ export function buildProxyGroups(regions, safeProxies, features, logger = null) 
     )).length;
 
     logger.info('proxy-groups-built', {
+      adBlock: features?.proxyGroups?.adBlock === true,
       ai: features?.proxyGroups?.ai === true,
       dedupedGroupCount,
       gaming: features?.proxyGroups?.gaming === true,

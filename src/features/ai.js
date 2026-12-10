@@ -37,6 +37,7 @@ export const features = {
     pruneEmptyRegions: false,
     // stableEgress replaces regional and AI selectors with one fixed node.
     stableEgress: true,
+    adBlock: false,  // REJECT/DIRECT selector for ad domains
   },
 
   rules: {
@@ -49,5 +50,7 @@ export const features = {
     // stableEgress includes AI-first rules and a fixed MATCH target.
     stableEgress: true,
     p2pDirect: true,  // Tailscale/ZeroTier daemon and port rules go DIRECT
+    adBlock: false,  // category-ads-all routed to the Ad Block selector
+    youtubeQuicBlock: false,  // Reject YouTube QUIC so it falls back to TCP
   },
 };

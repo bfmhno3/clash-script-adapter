@@ -36,6 +36,7 @@ export const features = {
     gaming: true,     // 游戏平台、Steam
     special: false,   // 不含 Talkatone、OneDrive、PayPal、PT 站点
     pruneEmptyRegions: false,
+    adBlock: true,  // REJECT/DIRECT selector for ad domains
   },
 
   // 规则选择：与 proxyGroups 联动
@@ -47,5 +48,7 @@ export const features = {
     gaming: true,     // 游戏分流规则
     special: false,   // Excludes Talkatone, OneDrive, PT, and PayPal rules
     p2pDirect: true,  // Tailscale/ZeroTier daemon and port rules go DIRECT
+    adBlock: true,  // category-ads-all routed to the Ad Block selector
+    youtubeQuicBlock: true,  // Reject YouTube QUIC so it falls back to TCP
   },
 };

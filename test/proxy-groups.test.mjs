@@ -6,7 +6,7 @@ import { GROUP, buildProxyGroups } from '../src/modules/proxy-groups.js';
 describe('GROUP constants', () => {
   it('contains all expected group names', () => {
     const expected = [
-      'AUTO', 'MANUAL', 'DIRECT', 'STABLE', 'CATCH_ALL', 'NON_STD',
+      'AUTO', 'MANUAL', 'DIRECT', 'STABLE', 'ADBLOCK', 'CATCH_ALL', 'NON_STD',
       'HK', 'US', 'JP', 'SG', 'TW', 'KR', 'CA', 'GB', 'FR', 'DE', 'NL', 'TR', 'RU',
       'OTHER', 'HOME', 'LOW',
       'IM', 'SOCIAL', 'TALKATONE', 'GITHUB', 'CHATGPT', 'COPILOT', 'AI',
@@ -425,5 +425,18 @@ describe('buildProxyGroups with the lite region set', () => {
     }
     const bahamut = groups.find(group => group.name === GROUP.BAHAMUT);
     assert.deepEqual(bahamut.proxies, [GROUP.DIRECT, GROUP.MANUAL]);
+  });
+});
+
+describe('Ad Block group', () => {
+  it('defaults to REJECT with DIRECT as the alternative', () => {
+    const groups = buildProxyGroups(REGIONS_MAP, ['proxy1'], {
+      ...ALL_FEATURES_ON,
+      proxyGroups: { ...ALL_FEATURES_ON.proxyGroups, adBlock: true },
+    });
+    const adBlock = groups.find(g => g.name === GROUP.ADBLOCK);
+    assert.deepEqual(adBlock.proxies, ['REJECT', 'DIRECT']);
+    assert.ok(!buildProxyGroups(REGIONS_MAP, ['proxy1'], ALL_FEATURES_ON)
+      .some(g => g.name === GROUP.ADBLOCK));
   });
 });
