@@ -184,7 +184,7 @@ function removeMissingRegionReferences(proxies, missingRegionGroupNames) {
 // emitted: DIRECT is a builtin outbound, so a single-option group would only
 // add a switch that can change nothing.
 function buildStableProxyGroups(regions, safeProxies, logger = null) {
-  const preferredRegions = ['us', 'sg', 'jp', 'hk'];
+  const preferredRegions = ['us', 'sg', 'jp', 'tw'];
   const preferredProxies = [];
   for (const region of preferredRegions) {
     for (const proxy of regions[region] || []) {
@@ -277,7 +277,6 @@ export function buildProxyGroups(regions, safeProxies, features, logger = null) 
     const socialGroups = [
       GROUP.IM,
       GROUP.SOCIAL,
-      GROUP.TIKTOK,
       GROUP.MEDIA,
       GROUP.ECOMMERCE,
       GROUP.FCM,
@@ -295,6 +294,16 @@ export function buildProxyGroups(regions, safeProxies, features, logger = null) 
       name: GROUP.SPEEDTEST,
       type: 'select',
       proxies: [GROUP.DIRECT, GROUP.MANUAL, ...allProxies, ...safeProxies],
+    });
+
+    groups.push({
+      name: GROUP.TIKTOK,
+      type: 'select',
+      proxies: buildOrderedProxyChoices(
+        regionGroups,
+        ['us', 'sg', 'jp', 'tw'],
+        safeProxies
+      ),
     });
 
     groups.push({
@@ -341,7 +350,7 @@ export function buildProxyGroups(regions, safeProxies, features, logger = null) 
       type: 'select',
       proxies: buildOrderedProxyChoices(
         regionGroups,
-        ['us', 'sg', 'jp', 'hk'],
+        ['us', 'sg', 'jp', 'tw'],
         safeProxies
       ),
     });

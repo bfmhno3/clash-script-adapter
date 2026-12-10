@@ -135,7 +135,22 @@ describe('buildProxyGroups', () => {
       GROUP.US,
       GROUP.SG,
       GROUP.JP,
-      GROUP.HK,
+      GROUP.TW,
+      GROUP.MANUAL,
+      GROUP.AUTO,
+    ]);
+    assert.ok(ai.proxies.includes(GROUP.HK));
+  });
+
+  it('TikTok follows the AI region preference', () => {
+    const groups = buildProxyGroups(REGIONS_MAP, ['proxy1'], ALL_FEATURES_ON);
+    const tiktok = groups.find(g => g.name === GROUP.TIKTOK);
+
+    assert.deepEqual(tiktok.proxies.slice(0, 6), [
+      GROUP.US,
+      GROUP.SG,
+      GROUP.JP,
+      GROUP.TW,
       GROUP.MANUAL,
       GROUP.AUTO,
     ]);
@@ -146,6 +161,7 @@ describe('buildProxyGroups', () => {
       ...REGIONS_MAP,
       us: ['DIRECT'],
       sg: [],
+      tw: [],
       jp: ['JP01'],
       hk: ['HK01'],
     }, ['HK01', 'JP01'], ALL_FEATURES_ON);
@@ -153,9 +169,9 @@ describe('buildProxyGroups', () => {
 
     assert.deepEqual(ai.proxies.slice(0, 4), [
       GROUP.JP,
-      GROUP.HK,
       GROUP.MANUAL,
       GROUP.AUTO,
+      GROUP.HK,
     ]);
     assert.ok(!ai.proxies.includes(GROUP.US));
     assert.ok(!ai.proxies.includes(GROUP.SG));
@@ -352,17 +368,18 @@ describe('buildProxyGroups stable egress', () => {
     }
   });
 
-  it('orders fixed proxies US, SG, JP, HK, then the rest', () => {
+  it('orders fixed proxies US, SG, JP, TW, then the rest', () => {
     const groups = buildProxyGroups({
       hk: ['HK01'],
       us: ['US01'],
       jp: ['JP01'],
       sg: ['SG01'],
+      tw: ['TW01'],
       other: ['OTHER01'],
-    }, ['OTHER01', 'HK01', 'JP01', 'SG01', 'US01'], STABLE_FEATURES);
+    }, ['OTHER01', 'HK01', 'JP01', 'SG01', 'TW01', 'US01'], STABLE_FEATURES);
     const stable = groups.find(group => group.name === GROUP.STABLE);
 
-    assert.deepEqual(stable.proxies, ['US01', 'SG01', 'JP01', 'HK01', 'OTHER01']);
+    assert.deepEqual(stable.proxies, ['US01', 'SG01', 'JP01', 'TW01', 'OTHER01', 'HK01']);
   });
 
   it('puts DIRECT then Fixed Exit first in Apple and Microsoft groups', () => {
