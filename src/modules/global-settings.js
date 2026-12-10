@@ -4,18 +4,11 @@
  */
 export function buildGlobalSettings(platform, logger = null) {
   const config = {
-    authentication: [],
-    'skip-auth-prefixes': ['127.0.0.1/8', '::1/28'],
     mode: 'rule',                    // 规则匹配模式（非 global/direct）
     'keep-alive-interval': 15,
     'keep-alive-idle': 60,
-    'disable-keep-alive': platform === 'android' ? true : true,  // Android 强制禁用
+    'disable-keep-alive': true,
     'find-process-mode': platform === 'android' ? 'off' : 'strict',
-    'external-controller-cors': {
-      'allow-origins': ['*'],
-      'allow-private-network': true,
-    },
-    secret: '',
     profile: {
       'store-selected': true,     // 缓存策略组选择，下次启动沿用
       'store-fake-ip': true,      // 缓存 fake-ip 映射，域名重连时复用
@@ -30,8 +23,6 @@ export function buildGlobalSettings(platform, logger = null) {
     'geo-url': {
       geoip: 'https://testingcf.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@release/geoip.dat',
       geosite: 'https://testingcf.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@release/geosite.dat',
-      mmdb: 'https://testingcf.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@release/country.mmdb',
-      asn: 'https://gh-proxy.com/https://github.com/xishang0128/geoip/releases/download/latest/GeoLite2-ASN.mmdb',
     },
     'global-ua': 'clash.meta',
     'etag-support': true,
@@ -118,16 +109,10 @@ export function buildRuleProviders(rulesetPath = './rulesets', rules = null, log
       gh('https://raw.githubusercontent.com/Giveupmoon/Clash_Rules_Yaml/refs/heads/main/Rules/Giveup_Proxy.list'),
       rp('giveup_proxy.list')
     ),
-
-    private: domain(
-      gh('https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/private.mrs'),
-      rp('private.mrs')
-    ),
     private_IP: ip(
       gh('https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geoip/private.mrs'),
       rp('private_IP.mrs')
     ),
-
     Custom_Direct_Domain: domain(
       gh('https://raw.githubusercontent.com/Aethersailor/Custom_OpenClash_Rules/main/rule/Custom_Direct_Domain.mrs'),
       rp('Custom_Direct_Domain.mrs')
@@ -144,16 +129,6 @@ export function buildRuleProviders(rulesetPath = './rulesets', rules = null, log
       gh('https://raw.githubusercontent.com/Aethersailor/Custom_OpenClash_Rules/main/rule/Custom_Proxy_IP.mrs'),
       rp('Custom_Proxy_IP.mrs')
     ),
-
-    'google-cn': domain(
-      gh('https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/google-cn.mrs'),
-      rp('google-cn.mrs')
-    ),
-    'category-games@cn': domain(
-      gh('https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/category-games@cn.mrs'),
-      rp('category-games@cn.mrs')
-    ),
-
     Steam_CDN_Domain: domain(
       gh('https://raw.githubusercontent.com/Aethersailor/Custom_OpenClash_Rules/main/rule/Steam_CDN_Domain.mrs'),
       rp('Steam_CDN_Domain.mrs')
@@ -162,114 +137,6 @@ export function buildRuleProviders(rulesetPath = './rulesets', rules = null, log
       gh('https://raw.githubusercontent.com/Aethersailor/Custom_OpenClash_Rules/main/rule/Steam_CDN_IP.mrs'),
       rp('Steam_CDN_IP.mrs')
     ),
-
-    'category-game-platforms-download': domain(
-      gh('https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/category-game-platforms-download.mrs'),
-      rp('category-game-platforms-download.mrs')
-    ),
-    'category-public-tracker': domain(
-      gh('https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/category-public-tracker.mrs'),
-      rp('category-public-tracker.mrs')
-    ),
-    'category-communication': domain(
-      gh('https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/category-communication.mrs'),
-      rp('category-communication.mrs')
-    ),
-    'category-social-media': domain(
-      gh('https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/category-social-media-!cn.mrs'),
-      rp('category-social-media.mrs')
-    ),
-
-    openai: domain(
-      gh('https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/openai.mrs'),
-      rp('openai.mrs')
-    ),
-    'google-gemini': domain(
-      gh('https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/google-gemini.mrs'),
-      rp('google-gemini.mrs')
-    ),
-    'category-ai': domain(
-      gh('https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/category-ai-!cn.mrs'),
-      rp('category-ai.mrs')
-    ),
-    github: domain(
-      gh('https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/github.mrs'),
-      rp('github.mrs')
-    ),
-    'category-speedtest': domain(
-      gh('https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/category-speedtest.mrs'),
-      rp('category-speedtest.mrs')
-    ),
-    steam: domain(
-      gh('https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/steam.mrs'),
-      rp('steam.mrs')
-    ),
-
-    youtube: domain(
-      gh('https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/youtube.mrs'),
-      rp('youtube.mrs')
-    ),
-    'apple-tvplus': domain(
-      gh('https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/apple-tvplus.mrs'),
-      rp('apple-tvplus.mrs')
-    ),
-    apple: domain(
-      gh('https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/apple.mrs'),
-      rp('apple.mrs')
-    ),
-    microsoft: domain(
-      gh('https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/microsoft.mrs'),
-      rp('microsoft.mrs')
-    ),
-    google: domain(
-      gh('https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/google.mrs'),
-      rp('google.mrs')
-    ),
-    tiktok: domain(
-      gh('https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/tiktok.mrs'),
-      rp('tiktok.mrs')
-    ),
-    netflix: domain(
-      gh('https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/netflix.mrs'),
-      rp('netflix.mrs')
-    ),
-    disney: domain(
-      gh('https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/disney.mrs'),
-      rp('disney.mrs')
-    ),
-    hbo: domain(
-      gh('https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/hbo.mrs'),
-      rp('hbo.mrs')
-    ),
-    primevideo: domain(
-      gh('https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/primevideo.mrs'),
-      rp('primevideo.mrs')
-    ),
-    'category-emby': domain(
-      gh('https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/category-emby.mrs'),
-      rp('category-emby.mrs')
-    ),
-    spotify: domain(
-      gh('https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/spotify.mrs'),
-      rp('spotify.mrs')
-    ),
-    bahamut: domain(
-      gh('https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/bahamut.mrs'),
-      rp('bahamut.mrs')
-    ),
-    'category-games': domain(
-      gh('https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/category-games.mrs'),
-      rp('category-games.mrs')
-    ),
-    'category-entertainment': domain(
-      gh('https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/category-entertainment.mrs'),
-      rp('category-entertainment.mrs')
-    ),
-    gfw: domain(
-      gh('https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/gfw.mrs'),
-      rp('gfw.mrs')
-    ),
-
     telegram: ip(
       gh('https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geoip/telegram.mrs'),
       rp('telegram.mrs')
@@ -290,35 +157,9 @@ export function buildRuleProviders(rulesetPath = './rulesets', rules = null, log
       gh('https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geoip/netflix.mrs'),
       rp('netflix-ip.mrs')
     ),
-    cn: domain(
-      gh('https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/cn.mrs'),
-      rp('cn.mrs')
-    ),
     'cn-ip': ip(
       gh('https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geoip/cn.mrs'),
       rp('cn-ip.mrs')
-    ),
-    PayPal: domain(
-      gh('https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/paypal.mrs'),
-      rp('PayPal.mrs')
-    ),
-
-    // 兼容现有规则命名（避免旧规则立即失效）
-    Custom_Direct_Classical_IP: classical(
-      gh('https://raw.githubusercontent.com/Aethersailor/Custom_OpenClash_Rules/main/rule/Custom_Direct_IP.yaml'),
-      rp('Custom_Direct_Classical_IP.yaml')
-    ),
-    Custom_Proxy_Classical_IP: classical(
-      gh('https://raw.githubusercontent.com/Aethersailor/Custom_OpenClash_Rules/main/rule/Custom_Proxy_IP.yaml'),
-      rp('Custom_Proxy_Classical_IP.yaml')
-    ),
-    Steam_CDN_Classical: classical(
-      gh('https://raw.githubusercontent.com/Aethersailor/Custom_OpenClash_Rules/main/rule/Steam_CDN_Classical.yaml'),
-      rp('Steam_CDN_Classical.yaml')
-    ),
-    Custom_Port_Direct: classical(
-      gh('https://raw.githubusercontent.com/Aethersailor/Custom_OpenClash_Rules/main/rule/Custom_Port_Direct.yaml'),
-      rp('Custom_Port_Direct.yaml')
     ),
   };
 

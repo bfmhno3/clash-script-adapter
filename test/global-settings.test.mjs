@@ -54,20 +54,24 @@ describe('buildGlobalSettings', () => {
     }
   });
 
-  it('geo-url ASN uses gh-proxy', () => {
+  it('geo-url keeps only geoip and geosite', () => {
     const config = buildGlobalSettings('windows');
-    assert.ok(
-      config['geo-url'].asn.startsWith('https://gh-proxy.com/'),
-      `ASN URL should use gh-proxy, got ${config['geo-url'].asn}`
-    );
+    assert.deepEqual(Object.keys(config['geo-url']).sort(), ['geoip', 'geosite']);
+  });
+
+  it('leaves control-plane auth keys to the client', () => {
+    const config = buildGlobalSettings('windows');
+    for (const key of ['secret', 'authentication', 'skip-auth-prefixes', 'external-controller-cors']) {
+      assert.equal(key in config, false, key);
+    }
   });
 });
 
 describe('buildRuleProviders', () => {
-  it('returns more than 30 providers', () => {
+  it('returns only providers referenced by RULE-SET rules', () => {
     const providers = buildRuleProviders();
     const keys = Object.keys(providers);
-    assert.ok(keys.length > 30, `Expected >30 providers, got ${keys.length}`);
+    assert.equal(keys.length, 15);
   });
 
   it('each provider has required fields', () => {
