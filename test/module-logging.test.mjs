@@ -144,7 +144,7 @@ describe('module logging', () => {
     const dns = buildDnsConfig(logger);
     buildGlobalSettings('linux', logger);
     const providers = buildRuleProviders('./rulesets', rules, logger);
-    buildTunConfig('linux', logger);
+    buildTunConfig('linux', true, logger);
     buildSnifferConfig(logger);
     buildNtpConfig(logger);
 

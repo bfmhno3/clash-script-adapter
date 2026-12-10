@@ -123,20 +123,22 @@ describe('preset/full', () => {
 });
 
 describe('preset/default', () => {
-  it('returns config with required fields (no tun)', () => {
+  it('returns config with required fields (tun disabled by default)', () => {
     const config = defaultMain(mockConfig(['🇭🇰 HK01']), 'windows');
     assert.ok(config.dns);
     assert.ok(config['rule-providers']);
     assert.ok(config['proxy-groups']);
     assert.ok(config.rules);
     assert.ok(config.sniffer);
-    assert.equal(config.tun, undefined);
+    assert.equal(config.tun.enable, false);
+    assert.equal(config.tun['strict-route'], false);
   });
 
-  it('includes sniffer but no tun', () => {
+  it('includes sniffer and a disabled tun', () => {
     const config = defaultMain(mockConfig(['🇭🇰 HK01']), 'windows');
     assert.ok(config.sniffer);
-    assert.equal(config.tun, undefined);
+    assert.equal(config.tun.enable, false);
+    assert.equal(config.tun['strict-route'], false);
   });
 
   it('logs an info summary during normal generation', () => {
@@ -170,13 +172,14 @@ describe('preset/default', () => {
 });
 
 describe('preset/lite', () => {
-  it('returns config with required fields (no tun, no sniffer)', () => {
+  it('returns config with required fields (tun disabled by default, no sniffer)', () => {
     const config = liteMain(mockConfig(['🇭🇰 HK01']), 'windows');
     assert.ok(config.dns);
     assert.ok(config['rule-providers']);
     assert.ok(config['proxy-groups']);
     assert.ok(config.rules);
-    assert.equal(config.tun, undefined);
+    assert.equal(config.tun.enable, false);
+    assert.equal(config.tun['strict-route'], false);
     assert.equal(config.sniffer, undefined);
   });
 
@@ -362,11 +365,13 @@ describe('all presets', () => {
       assert.equal(configs[name].ntp.enable, true, `${name}: ntp`);
     }
 
-    assert.equal(configs.default.tun, undefined);
+    assert.equal(configs.default.tun.enable, false);
+    assert.equal(configs.default.tun['strict-route'], false);
     assert.equal(configs.default.sniffer.enable, true);
     assert.equal(configs.default.ntp.enable, true);
 
-    assert.equal(configs.lite.tun, undefined);
+    assert.equal(configs.lite.tun.enable, false);
+    assert.equal(configs.lite.tun['strict-route'], false);
     assert.equal(configs.lite.sniffer, undefined);
     assert.equal(configs.lite.ntp, undefined);
   });

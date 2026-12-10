@@ -1,22 +1,29 @@
 /**
- * 构建 TUN 透明代理配置，根据平台应用差异化参数。
+ * Build the TUN transparent proxy config with platform-specific parameters.
  * @param {'windows'|'macos'|'linux'|'android'|'unknown'} platform
+ * @param {boolean} enable Default enable state of the TUN device.
  */
-export function buildTunConfig(platform, logger = null) {
+export function buildTunConfig(platform, enable, logger = null) {
   const config = {
-    enable: true,
+    enable,
     stack: 'mixed',                // TCP 用 system 栈，UDP 用 gvisor 栈（兼容性最佳）
     'auto-route': true,            // 自动设置全局路由
     'auto-detect-interface': true, // 自动选择出口接口
     'dns-hijack': ['any:53', 'tcp://any:53'],  // 劫持所有 DNS 请求
     mtu: 9000,
-    'strict-route': true,          // 严格路由，防止 DNS 泄露（Windows 最需要）
+    // strict-route would block inbound access from LAN and overlay peers.
+    'strict-route': false,
     'udp-timeout': 300,            // UDP NAT 过期时间（秒）
     'endpoint-independent-nat': false,
     'route-address': [             // 路由全量 IPv4/IPv6 流量进 TUN
       '0.0.0.0/1', '128.0.0.0/1', '::/1', '8000::/1',
     ],
-    'route-exclude-address': ['192.168.0.0/16', 'fc00::/7'],  // 排除局域网；DNS fake-ip-range6 不能落在此段
+    // Keep private, CGNAT (Tailscale), and link-local ranges off the TUN.
+    // DNS fake-ip-range6 must stay outside these ranges.
+    'route-exclude-address': [
+      '10.0.0.0/8', '100.64.0.0/10', '169.254.0.0/16', '172.16.0.0/12',
+      '192.168.0.0/16', 'fc00::/7', 'fe80::/10',
+    ],
   };
 
   // Linux only: redirect TCP through iptables/nftables. Android without root
@@ -39,6 +46,7 @@ export function buildTunConfig(platform, logger = null) {
   if (logger) {
     logger.info('tun-built', {
       androidUserCount: config['include-android-user'] ? config['include-android-user'].length : 0,
+      enable,
       autoRedirect: config['auto-redirect'] === true,
       gso: config['gso'] === true,
       platform,
@@ -131,11 +139,7 @@ export function buildNtpConfig(logger = null) {
  * Disabled features are removed so an incoming subscription cannot re-enable them.
  */
 export function applyNetworkFeatures(config, features, platform, logger = null) {
-  if (features?.tun) {
-    config.tun = buildTunConfig(platform, logger);
-  } else {
-    delete config.tun;
-  }
+  config.tun = buildTunConfig(platform, features?.tun === true, logger);
 
   if (features?.sniffer) {
     config.sniffer = buildSnifferConfig(logger);

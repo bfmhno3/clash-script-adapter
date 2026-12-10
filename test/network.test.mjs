@@ -11,7 +11,7 @@ import {
 describe('buildTunConfig', () => {
   it('all platforms have common fields', () => {
     for (const platform of ['windows', 'macos', 'linux', 'android', 'unknown']) {
-      const tun = buildTunConfig(platform);
+      const tun = buildTunConfig(platform, true);
       assert.equal(tun.enable, true, `${platform}: enable`);
       assert.equal(tun.stack, 'mixed', `${platform}: stack`);
       assert.equal(tun['auto-route'], true, `${platform}: auto-route`);
@@ -19,33 +19,33 @@ describe('buildTunConfig', () => {
   });
 
   it('linux includes auto-redirect and gso', () => {
-    const tun = buildTunConfig('linux');
+    const tun = buildTunConfig('linux', true);
     assert.equal(tun['auto-redirect'], true);
     assert.equal(tun.gso, true);
     assert.equal(tun['gso-max-size'], 65536);
   });
 
   it('android omits auto-redirect and includes include-android-user', () => {
-    const tun = buildTunConfig('android');
+    const tun = buildTunConfig('android', true);
     assert.equal(tun['auto-redirect'], undefined);
     assert.deepEqual(tun['include-android-user'], ['0', '10']);
     assert.equal(tun.gso, undefined);
   });
 
   it('windows does not include auto-redirect or gso', () => {
-    const tun = buildTunConfig('windows');
+    const tun = buildTunConfig('windows', true);
     assert.equal(tun['auto-redirect'], undefined);
     assert.equal(tun.gso, undefined);
   });
 
   it('macos does not include auto-redirect or gso', () => {
-    const tun = buildTunConfig('macos');
+    const tun = buildTunConfig('macos', true);
     assert.equal(tun['auto-redirect'], undefined);
     assert.equal(tun.gso, undefined);
   });
 
   it('unknown does not include auto-redirect or gso', () => {
-    const tun = buildTunConfig('unknown');
+    const tun = buildTunConfig('unknown', true);
     assert.equal(tun['auto-redirect'], undefined);
     assert.equal(tun.gso, undefined);
   });
@@ -122,7 +122,8 @@ describe('applyNetworkFeatures', () => {
       'linux'
     );
 
-    assert.equal(config.tun, undefined);
+    assert.equal(config.tun.enable, false);
+    assert.equal(config.tun['strict-route'], false);
     assert.equal(config.sniffer, undefined);
     assert.equal(config.ntp, undefined);
   });
