@@ -25,9 +25,9 @@ describe('buildTunConfig', () => {
     assert.equal(tun['gso-max-size'], 65536);
   });
 
-  it('android includes auto-redirect and include-android-user', () => {
+  it('android omits auto-redirect and includes include-android-user', () => {
     const tun = buildTunConfig('android');
-    assert.equal(tun['auto-redirect'], true);
+    assert.equal(tun['auto-redirect'], undefined);
     assert.deepEqual(tun['include-android-user'], ['0', '10']);
     assert.equal(tun.gso, undefined);
   });

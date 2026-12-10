@@ -6,7 +6,7 @@ import { features as fullFeatures } from '../src/features/full.js';
 import { buildDnsConfig } from '../src/modules/dns.js';
 import { buildGlobalSettings, buildRuleProviders } from '../src/modules/global-settings.js';
 import { buildNtpConfig, buildSnifferConfig, buildTunConfig } from '../src/modules/network.js';
-import { detectPlatform } from '../src/modules/platform.js';
+import { getTargetPlatform } from '../src/modules/platform.js';
 import { buildProxyGroups } from '../src/modules/proxy-groups.js';
 import { getRegionProxies } from '../src/modules/regions.js';
 import { buildRules } from '../src/modules/rules.js';
@@ -31,30 +31,27 @@ function findCall(calls, event) {
   return calls.find(call => call.event === event);
 }
 
-function withoutNavigator(fn) {
-  const origDesc = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
-  Object.defineProperty(globalThis, 'navigator', {
-    value: undefined, configurable: true, writable: true,
-  });
+function withTargetPlatform(platform, fn) {
+  globalThis.__TARGET_PLATFORM__ = platform;
 
   try {
     return fn();
   } finally {
-    if (origDesc) Object.defineProperty(globalThis, 'navigator', origDesc);
+    delete globalThis.__TARGET_PLATFORM__;
   }
 }
 
 describe('module logging', () => {
-  it('logs platform detection source and result', () => {
+  it('logs platform selection source and result', () => {
     const { calls, logger } = createSpyLogger();
 
-    const platform = withoutNavigator(() => detectPlatform('profile_linux', logger));
+    const platform = withTargetPlatform('linux', () => getTargetPlatform(logger));
 
     assert.equal(platform, 'linux');
-    assert.deepEqual(findCall(calls, 'platform-detected'), {
+    assert.deepEqual(findCall(calls, 'platform-selected'), {
       level: 'debug',
-      event: 'platform-detected',
-      context: { platform: 'linux', source: 'profilename' },
+      event: 'platform-selected',
+      context: { platform: 'linux', source: 'build' },
     });
   });
 

@@ -19,8 +19,9 @@ export function buildTunConfig(platform, logger = null) {
     'route-exclude-address': ['192.168.0.0/16', 'fc00::/7'],  // 排除局域网；DNS fake-ip-range6 不能落在此段
   };
 
-  // Linux/Android: 通过 iptables/nftables 重定向 TCP 连接
-  if (platform === 'linux' || platform === 'android') {
+  // Linux only: redirect TCP through iptables/nftables. Android without root
+  // fails with "root permission is required for auto redirect".
+  if (platform === 'linux') {
     config['auto-redirect'] = true;
   }
 

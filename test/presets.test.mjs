@@ -40,16 +40,13 @@ function captureConsole(fn) {
   return calls;
 }
 
-function withoutNavigator(fn) {
-  const origDesc = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
-  Object.defineProperty(globalThis, 'navigator', {
-    value: undefined, configurable: true, writable: true,
-  });
+function withTargetPlatform(platform, fn) {
+  globalThis.__TARGET_PLATFORM__ = platform;
 
   try {
-    fn();
+    return fn();
   } finally {
-    if (origDesc) Object.defineProperty(globalThis, 'navigator', origDesc);
+    delete globalThis.__TARGET_PLATFORM__;
   }
 }
 
@@ -97,7 +94,7 @@ describe('preset/full', () => {
 
   it('logs an info summary during normal generation', () => {
     const calls = captureConsole(() => {
-      withoutNavigator(() => fullMain(mockConfig(['HK01']), 'linux'));
+      withTargetPlatform('linux', () => fullMain(mockConfig(['HK01']), 'linux'));
     });
     const infoCall = calls.find(([method, message]) => (
       method === 'log' &&
@@ -111,7 +108,7 @@ describe('preset/full', () => {
 
   it('logs a sanitized warning when falling back to DIRECT', () => {
     const calls = captureConsole(() => {
-      withoutNavigator(() => fullMain(mockConfig([]), 'linux'));
+      withTargetPlatform('linux', () => fullMain(mockConfig([]), 'linux'));
     });
     const warnCall = calls.find(([method, message]) => (
       method === 'warn' &&
@@ -144,7 +141,7 @@ describe('preset/default', () => {
 
   it('logs an info summary during normal generation', () => {
     const calls = captureConsole(() => {
-      withoutNavigator(() => defaultMain(mockConfig(['HK01']), 'linux'));
+      withTargetPlatform('linux', () => defaultMain(mockConfig(['HK01']), 'linux'));
     });
     const infoCall = calls.find(([method, message]) => (
       method === 'log' &&
@@ -158,7 +155,7 @@ describe('preset/default', () => {
 
   it('logs a sanitized warning when falling back to DIRECT', () => {
     const calls = captureConsole(() => {
-      withoutNavigator(() => defaultMain(mockConfig([]), 'linux'));
+      withTargetPlatform('linux', () => defaultMain(mockConfig([]), 'linux'));
     });
     const warnCall = calls.find(([method, message]) => (
       method === 'warn' &&
@@ -185,7 +182,7 @@ describe('preset/lite', () => {
 
   it('does not log when falling back to DIRECT', () => {
     const calls = captureConsole(() => {
-      withoutNavigator(() => liteMain(mockConfig([]), 'linux'));
+      withTargetPlatform('linux', () => liteMain(mockConfig([]), 'linux'));
     });
 
     assert.deepEqual(calls, []);

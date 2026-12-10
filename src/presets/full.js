@@ -3,7 +3,7 @@
  * 构建产物：clash_verge_rev_full.min.js
  */
 import { DNS_STRICT, LOGGING_ENABLED, features } from '../features/full.js';
-import { detectPlatform } from '../modules/platform.js';
+import { getTargetPlatform } from '../modules/platform.js';
 import { cleanProxies } from '../modules/proxy-cleaner.js';
 import { getRegionProxies } from '../modules/regions.js';
 import { buildProxyGroups } from '../modules/proxy-groups.js';
@@ -17,7 +17,7 @@ function main(config, profilename, rulesetPath) {
   const logger = LOGGING_ENABLED ?
     createLogger('preset.full', features.logging) :
     null;
-  const platform = detectPlatform(profilename, logger);
+  const platform = getTargetPlatform(logger);
   const proxies = cleanProxies(config.proxies, logger);
   const proxyNames = proxies.map(proxy => proxy.name);
   if (Array.isArray(config.proxies)) {

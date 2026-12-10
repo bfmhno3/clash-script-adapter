@@ -93,6 +93,10 @@ async function build() {
   const srcDir = './src/presets';
   const distDir = './dist';
   const srcRoot = path.resolve('src');
+  const { PLATFORM_TARGETS } = await import(
+    pathToFileURL(path.resolve('src/modules/platform.js')).href
+  );
+  const targets = [null, ...PLATFORM_TARGETS];
 
   if (!fs.existsSync(srcDir)) {
     console.error(`Error: source directory ${srcDir} does not exist.`);
@@ -135,42 +139,48 @@ async function build() {
   for (const file of jsFiles) {
     const filePath = path.join(srcDir, file);
     const baseName = path.basename(file, '.js');
-    const minifiedFileName = `${baseName}.min.js`;
 
-    try {
-      const featuresPath = path.join(srcDir, '..', 'features', `${baseName}.js`);
-      const { features } = await import(pathToFileURL(path.resolve(featuresPath)).href);
+    for (const target of targets) {
+      const minifiedFileName = target ?
+        `${baseName}.${target}.min.js` :
+        `${baseName}.min.js`;
 
-      // 1. Bundle dependencies with esbuild.
-      const bundleResult = await esbuild.build({
-        entryPoints: [filePath],
-        bundle: true,
-        format: 'esm',
-        target: 'es2020',
-        write: false,
-        plugins: [createFeaturePlugin(features, srcRoot)],
-      });
+      try {
+        const featuresPath = path.join(srcDir, '..', 'features', `${baseName}.js`);
+        const { features } = await import(pathToFileURL(path.resolve(featuresPath)).href);
 
-      // Extract the bundled source.
-      let code = bundleResult.outputFiles[0].text;
-      // Clash does not support ES `export`, so strip esbuild's trailing export.
-      // The top-level `function main` stays callable from the global scope.
-      code = code.replace(/export\s*\{[^}]*\};?/g, '');
+        // 1. Bundle dependencies with esbuild.
+        const bundleResult = await esbuild.build({
+          entryPoints: [filePath],
+          bundle: true,
+          format: 'esm',
+          target: 'es2020',
+          write: false,
+          define: { __TARGET_PLATFORM__: JSON.stringify(target || 'unknown') },
+          plugins: [createFeaturePlugin(features, srcRoot)],
+        });
 
-      // 2. Minify the bundle with Terser.
-      const result = await minify(code, options);
+        // Extract the bundled source.
+        let code = bundleResult.outputFiles[0].text;
+        // Clash does not support ES `export`, so strip esbuild's trailing export.
+        // The top-level `function main` stays callable from the global scope.
+        code = code.replace(/export\s*\{[^}]*\};?/g, '');
 
-      if (result.error) {
-        console.error(`Failed to minify ${file}:`, result.error);
+        // 2. Minify the bundle with Terser.
+        const result = await minify(code, options);
+
+        if (result.error) {
+          console.error(`Failed to minify ${file} (${target || 'generic'}):`, result.error);
+          process.exitCode = 1;
+          continue;
+        }
+
+        fs.writeFileSync(path.join(distDir, minifiedFileName), result.code);
+        console.log(`Built ${file} -> ${path.join(distDir, minifiedFileName)}`);
+      } catch (err) {
+        console.error(`Failed to process ${file} (${target || 'generic'}):`, err);
         process.exitCode = 1;
-        continue;
       }
-
-      fs.writeFileSync(path.join(distDir, minifiedFileName), result.code);
-      console.log(`Built ${file} -> ${path.join(distDir, minifiedFileName)}`);
-    } catch (err) {
-      console.error(`Failed to process ${file}:`, err);
-      process.exitCode = 1;
     }
   }
 }
