@@ -2,27 +2,28 @@
 
 ## Project Overview
 
-Clash Script Adapter is a modular JavaScript generator for Clash/Mihomo script adapters. It keeps the configuration logic in reusable modules, combines them through three presets, and builds minified runtime scripts with esbuild and Terser.
+Clash Script Adapter is a modular JavaScript generator for Clash/Mihomo script adapters. It keeps the configuration logic in reusable modules, combines them through four presets, and builds minified runtime scripts with esbuild and Terser.
 
 The project targets Clash Verge Rev and Mihomo-compatible clients. Each preset selects a different feature set so the final output only includes the code needed for that scenario:
 
 - `lite`: small output for routers and low-resource devices.
 - `default`: balanced desktop configuration with common routing features.
 - `full`: complete configuration with TUN, extended regions, and full rules.
+- `ai`: fixed single-exit configuration for AI services.
 
 ## Directory Structure
 
 ```
 clash-script-adapter/
 |-- src/
-|   |-- presets/          # Build entry points for lite, default, and full scripts
+|   |-- presets/          # Build entry points for lite, default, full, and ai scripts
 |   |-- features/         # Compile-time feature flags used for dead code removal
 |   `-- modules/          # Shared config builders for DNS, rules, groups, platform, and network
 |-- test/                 # Node test suite organized by feature/module
 |-- dist/                 # Generated minified scripts
 |-- build.js              # esbuild bundle and Terser minification pipeline
 |-- package.json          # npm scripts and dependencies
-|-- mise.toml             # Toolchain task configuration
+|-- flake.nix             # Nix devShell: Node.js 24, boa, quickjs-ng
 `-- README.md             # Project documentation
 ```
 
@@ -44,17 +45,15 @@ The JavaScript runtime in Clash Verge Rev is `boa_engine`. The APIs supported by
 
 ## Build and Test Commands
 
-- Only use `mise` to manage the Node.js runtime environment.
+- The toolchain comes from the Nix flake devShell (`nix develop`, or `direnv allow` with `.envrc`).
+- Run every command inside the devShell, or prefix it with `nix develop --command`.
 - All dependencies MUST be managed and installed exclusively using `npm`.
-- Using `mise` to install or manage project dependencies is strictly prohibited.
 
 ### Toolchain and Runtime
 
-- `mise install`
-- `mise use node@lts`
-- `mise current`
-- `mise exec node@lts --command "node --version"`
-- `node --version`
+- `nix develop`
+- `direnv allow`
+- `nix develop --command node --version`
 
 ### Development Pipeline
 
