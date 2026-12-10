@@ -86,7 +86,7 @@ test('built bundles generate sound, platform-correct configs in a vm', () => {
     }
     if (target === 'android') {
       assert.equal(config.tun['auto-redirect'], undefined, `${name}: auto-redirect`);
-      assert.deepEqual(config.tun['include-android-user'], ['0', '10'], `${name}: users`);
+      assert.deepEqual(config.tun['include-android-user'], [0, 10], `${name}: users`);
       assert.equal(config['find-process-mode'], 'off', `${name}: find-process-mode`);
       assert.deepEqual(processRules, [], `${name}: process rules`);
     }

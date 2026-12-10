@@ -40,7 +40,7 @@ export function buildTunConfig(platform, enable, logger = null) {
 
   // Android: 包含两个用户空间（主用户 + 工作配置文件）
   if (platform === 'android') {
-    config['include-android-user'] = ['0', '10'];
+    config['include-android-user'] = [0, 10];
   }
 
   if (logger) {

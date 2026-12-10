@@ -28,7 +28,7 @@ describe('buildTunConfig', () => {
   it('android omits auto-redirect and includes include-android-user', () => {
     const tun = buildTunConfig('android', true);
     assert.equal(tun['auto-redirect'], undefined);
-    assert.deepEqual(tun['include-android-user'], ['0', '10']);
+    assert.deepEqual(tun['include-android-user'], [0, 10]);
     assert.equal(tun.gso, undefined);
   });
 
