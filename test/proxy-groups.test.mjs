@@ -9,7 +9,7 @@ describe('GROUP constants', () => {
       'AUTO', 'MANUAL', 'DIRECT', 'STABLE', 'ADBLOCK', 'CATCH_ALL', 'NON_STD',
       'HK', 'US', 'JP', 'SG', 'TW', 'KR', 'CA', 'GB', 'FR', 'DE', 'NL', 'TR', 'RU',
       'OTHER', 'HOME', 'LOW',
-      'IM', 'SOCIAL', 'TALKATONE', 'GITHUB', 'CHATGPT', 'COPILOT', 'AI',
+      'IM', 'SOCIAL', 'TALKATONE', 'GITHUB', 'AI',
       'TIKTOK', 'YOUTUBE', 'NETFLIX', 'DISNEY', 'HBO', 'PRIMEVIDEO', 'APPLETV',
       'EMBY', 'SPOTIFY', 'BAHAMUT', 'MEDIA', 'ECOMMERCE', 'FCM', 'GOOGLE', 'APPLE',
       'MICROSOFT', 'ONEDRIVE', 'PAYPAL', 'GAMING', 'STEAM', 'PT', 'SPEEDTEST',
@@ -125,8 +125,6 @@ describe('buildProxyGroups', () => {
     const offNames = off.map(g => g.name);
     assert.ok(onNames.includes(GROUP.AI));
     assert.ok(!offNames.includes(GROUP.AI));
-    assert.ok(!onNames.includes(GROUP.CHATGPT));
-    assert.ok(!onNames.includes(GROUP.COPILOT));
     const ai = on.find(g => g.name === GROUP.AI);
     assert.equal(ai.type, 'select');
     assert.equal(ai.url, undefined);

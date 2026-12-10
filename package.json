@@ -11,8 +11,5 @@
   "devDependencies": {
     "esbuild": "^0.28.0",
     "terser": "^5.48.0"
-  },
-  "dependencies": {
-    "js-yaml": "^4.1.1"
   }
 }

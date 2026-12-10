@@ -29,8 +29,6 @@ export const GROUP = {
   SOCIAL: '🌐 Social Media',
   TALKATONE: '📞 Talkatone',
   GITHUB: '🚀 GitHub',
-  CHATGPT: '🤖 ChatGPT',
-  COPILOT: '🤖 Copilot',
   AI: '🤖 AI Services',
   TIKTOK: '🎶 TikTok',
   YOUTUBE: '📹 YouTube',
