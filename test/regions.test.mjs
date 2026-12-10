@@ -149,3 +149,29 @@ describe('getRegionProxies', () => {
     assert.ok(!result.hk.includes('未知节点'));
   });
 });
+
+describe('getRegionProxies letter boundaries', () => {
+  it('does not match codes inside longer words', () => {
+    const result = getRegionProxies(['Frankfurt 01', 'Germany 01', 'Rocket 1', 'Thk 1', 'Premium-List 01']);
+    assert.deepEqual(result.de, ['Frankfurt 01', 'Germany 01']);
+    assert.deepEqual(result.fr, ['DIRECT']);
+    assert.deepEqual(result.tr, ['DIRECT']);
+    assert.deepEqual(result.gb, ['DIRECT']);
+    assert.deepEqual(result.tw, ['DIRECT']);
+    assert.deepEqual(result.hk, ['DIRECT']);
+    assert.deepEqual(result.other, ['Rocket 1', 'Thk 1', 'Premium-List 01']);
+  });
+
+  it('still matches codes next to digits and separators', () => {
+    const result = getRegionProxies(['HKG01', 'LAX-02', 'SIN 03']);
+    assert.deepEqual(result.hk, ['HKG01']);
+    assert.deepEqual(result.us, ['LAX-02']);
+    assert.deepEqual(result.sg, ['SIN 03']);
+  });
+
+  it('matches English city names', () => {
+    const result = getRegionProxies(['Seattle 01', 'Istanbul']);
+    assert.deepEqual(result.us, ['Seattle 01']);
+    assert.deepEqual(result.tr, ['Istanbul']);
+  });
+});
