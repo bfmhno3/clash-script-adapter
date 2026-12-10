@@ -3,33 +3,30 @@ name: Build and Release minified script
 on:
   push:
     tags:
-      - 'v*' # 只有推送以 v 开头的 tag（如 v1.0.0）时才会触发 release
+      - 'v*' # Only tags starting with v (for example v1.0.0) trigger a release
 
 permissions:
-  contents: write # 允许创建 release 和上传资产
+  contents: write # Allow creating releases and uploading assets
 
 jobs:
   build_and_release:
     runs-on: ubuntu-latest
-    
+
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
 
-      - name: Install mise
-        uses: jdx/mise-action@v2
-
-      - name: Install Node
-        run: mise install
+      - name: Install Nix
+        uses: cachix/install-nix-action@v32
 
       - name: Install npm dependencies
-        run: npm ci
+        run: nix develop --command npm ci
 
       - name: Test
-        run: npm test
+        run: nix develop --command npm test
 
       - name: Build Minified Script
-        run: npm run build
+        run: nix develop --command npm run build
 
       - name: Create Release and Upload Asset
         uses: softprops/action-gh-release@v2
