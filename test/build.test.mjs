@@ -1,19 +1,31 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
+import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 
+import { PLATFORM_TARGETS } from '../src/modules/platform.js';
+import { buildIntegrityFixture, collectConfigProblems } from './helpers/config-integrity.mjs';
+
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+const PRESET_NAMES = ['lite', 'default', 'full', 'ai'];
+const ARTIFACTS = PRESET_NAMES.flatMap(preset => [
+  { preset, target: null, name: preset },
+  ...PLATFORM_TARGETS.map(target => ({ preset, target, name: `${preset}.${target}` })),
+]);
+
+// Every engine check reads dist, so the build runs once and nothing else writes it.
+execFileSync(process.execPath, ['build.js'], { cwd: root, stdio: 'pipe' });
 
 function readDist(name) {
   return fs.readFileSync(path.join(root, 'dist', `${name}.min.js`), 'utf8');
 }
 
 test('preset builds remove disabled feature branches', () => {
-  execFileSync(process.execPath, ['build.js'], { cwd: root, stdio: 'pipe' });
-
   const lite = readDist('lite');
   const defaultBuild = readDist('default');
   const full = readDist('full');
@@ -35,3 +47,93 @@ test('preset builds remove disabled feature branches', () => {
   assert.equal(ai.includes('GEOSITE,netflix'), false, 'ai: streaming rules');
   assert.equal(ai.includes('GEOSITE,steam'), false, 'ai: gaming rules');
 });
+
+test('build emits every preset for the generic and each platform target', () => {
+  assert.equal(ARTIFACTS.length, 20);
+  for (const { name } of ARTIFACTS) {
+    assert.ok(fs.existsSync(path.join(root, 'dist', `${name}.min.js`)), name);
+    assert.equal(readDist(name).includes('__TARGET_PLATFORM__'), false, `${name}: define left over`);
+  }
+});
+
+function runInVm(name) {
+  const context = {
+    __input: buildIntegrityFixture(),
+    __result: undefined,
+    console: { log() {}, warn() {}, error() {} },
+  };
+  vm.runInNewContext(`${readDist(name)}\n;__result = main(__input, "Profile");`, context);
+  return JSON.parse(JSON.stringify(context.__result));
+}
+
+test('built bundles generate sound, platform-correct configs in a vm', () => {
+  for (const { preset, target, name } of ARTIFACTS) {
+    const config = runInVm(name);
+    const rules = config.rules;
+    const processRules = rules.filter(rule => rule.startsWith('PROCESS-NAME,'));
+
+    assert.deepEqual(collectConfigProblems(config), [], name);
+    assert.equal(config.tun['strict-route'], false, `${name}: strict-route`);
+    assert.ok(config.tun['route-exclude-address'].includes('100.64.0.0/10'), `${name}: exclude`);
+    assert.equal(config.secret, undefined, `${name}: secret`);
+
+    if (preset === 'lite') {
+      assert.equal(config.tun.enable, false, `${name}: tun.enable`);
+    }
+    if (target === 'linux') {
+      assert.equal(config.tun['auto-redirect'], true, `${name}: auto-redirect`);
+      assert.equal(config['routing-mark'], 6666, `${name}: routing-mark`);
+    }
+    if (target === 'android') {
+      assert.equal(config.tun['auto-redirect'], undefined, `${name}: auto-redirect`);
+      assert.deepEqual(config.tun['include-android-user'], ['0', '10'], `${name}: users`);
+      assert.equal(config['find-process-mode'], 'off', `${name}: find-process-mode`);
+      assert.deepEqual(processRules, [], `${name}: process rules`);
+    }
+    if (target === 'windows') {
+      assert.ok(rules.includes('PROCESS-NAME,tailscaled.exe,DIRECT'), `${name}: tailscaled.exe`);
+      assert.equal(config['routing-mark'], undefined, `${name}: routing-mark`);
+    }
+    if (target === null) {
+      assert.ok(rules.includes('PROCESS-NAME,tailscaled,DIRECT'), `${name}: tailscaled`);
+      assert.ok(rules.includes('PROCESS-NAME,tailscaled.exe,DIRECT'), `${name}: tailscaled.exe`);
+    }
+  }
+});
+
+const ENGINES = [
+  { bin: 'boa', call: "main(__input, 'Profile')" },
+  { bin: 'qjs', call: 'main(__input)' },
+];
+
+for (const { bin, call } of ENGINES) {
+  test(`built bundles run in ${bin} and generate sound configs`, t => {
+    if (spawnSync(bin, ['--help']).error?.code === 'ENOENT') {
+      t.skip(`${bin} not on PATH; run inside nix develop`);
+      return;
+    }
+
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'csa-'));
+    try {
+      for (const { name } of ARTIFACTS) {
+        const file = path.join(dir, `${name}.js`);
+        fs.writeFileSync(file, [
+          readDist(name),
+          `var __input = ${JSON.stringify(buildIntegrityFixture())};`,
+          `var __result = ${call};`,
+          '(typeof console !== "undefined" ? console.log : print)("__RESULT__" + JSON.stringify(__result));',
+          '',
+        ].join('\n'));
+
+        const run = spawnSync(bin, [file], { encoding: 'utf8', timeout: 20000 });
+        const line = (run.stdout || '').split('\n').find(l => l.startsWith('__RESULT__'));
+        assert.ok(line, `${bin} ${name}: no result\nstdout: ${run.stdout}\nstderr: ${run.stderr}`);
+
+        const config = JSON.parse(line.slice('__RESULT__'.length));
+        assert.deepEqual(collectConfigProblems(config), [], `${bin} ${name}`);
+      }
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+}
