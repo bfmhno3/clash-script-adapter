@@ -12,7 +12,7 @@
         let pkgs = import nixpkgs { inherit system; };
         in {
           default = pkgs.mkShell {
-            packages = [ pkgs.nodejs_24 pkgs.boa pkgs.quickjs-ng ];
+            packages = [ pkgs.nodejs_24 pkgs.boa pkgs.quickjs-ng pkgs.git-cliff ];
             shellHook = ''
               echo "Node.js: $(node --version)"
               echo "npm: $(npm --version)"
