@@ -204,6 +204,7 @@ Verge 会丢弃脚本对上表字段的写入并记录警告，保存过的 tun 
 |---|---|---|
 | 广告 | `GEOSITE(category-ads-all)`（`default` / `full`） | `Ad Block` |
 | 基础 | `GEOSITE(private)`、`RULE-SET(private_IP)`、`RULE-SET(Custom_*)`、`RULE-SET(giveup_*)` | `Direct`，`giveup_proxy` / `Custom_Proxy` 走代理 |
+| Google 中国域名 | `GEOSITE(google-cn)` | 走代理，`ai` 预设走固定出口 |
 | YouTube QUIC | `AND(UDP, 443, GEOSITE(youtube))`（`lite` / `default` / `full`） | `REJECT` |
 | 流媒体 | `GEOSITE(youtube/netflix/disney/hbo/spotify/...)` | 对应流媒体组 |
 | AI | `GEOSITE(openai/google-gemini/category-ai-!cn)` | `AI Services` |

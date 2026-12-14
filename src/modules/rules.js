@@ -14,7 +14,7 @@ function buildBasicRules(proxyTarget, enableAi, directTarget = GROUP.DIRECT) {
     'RULE-SET,Custom_Direct_IP,' + directTarget + ',no-resolve',
     'RULE-SET,Custom_Proxy_Domain,' + proxyTarget,
     'RULE-SET,Custom_Proxy_IP,' + proxyTarget + ',no-resolve',
-    'GEOSITE,google-cn,' + directTarget,
+    'GEOSITE,google-cn,' + proxyTarget,
     'GEOSITE,category-games@cn,' + directTarget,
     'RULE-SET,Steam_CDN_Domain,' + directTarget,
     'RULE-SET,Steam_CDN_IP,' + directTarget + ',no-resolve',

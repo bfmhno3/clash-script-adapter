@@ -55,7 +55,19 @@ describe('buildRules', () => {
     const rules = buildRules(ALL_OFF);
     assert.ok(rules.some(r => r.includes('private')));
     assert.ok(rules.some(r => r.includes('giveup_direct')));
-    assert.ok(rules.some(r => r.includes('google-cn')));
+  });
+
+  it('proxies google-cn before the China direct fallback', () => {
+    for (const [features, target] of [
+      [ALL_OFF, GROUP.MANUAL],
+      [ALL_ON, GROUP.MANUAL],
+      [{rules: {stableEgress: true}}, GROUP.STABLE],
+    ]) {
+      const rules = buildRules(features);
+      const firstMatch = rules.find(rule =>
+        rule.startsWith('GEOSITE,google-cn,') || rule.startsWith('GEOSITE,cn,'));
+      assert.equal(firstMatch, 'GEOSITE,google-cn,' + target);
+    }
   });
 
   it('always includes tail rules with MATCH last', () => {
