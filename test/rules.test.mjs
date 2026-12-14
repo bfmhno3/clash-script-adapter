@@ -209,7 +209,7 @@ describe('project routing priority', () => {
       const start = rules.indexOf(`RULE-SET,private_IP,${direct},no-resolve`);
       assert.ok(start >= 0);
       const expected = [`RULE-SET,Project_Direct_Domain,${direct}`];
-      if (overseas) expected.push('RULE-SET,Project_AI_CN_Domain,AI-CN');
+      if (overseas) expected.push(`RULE-SET,Project_AI_CN_Domain,${GROUP.AI_CN}`);
       assert.deepEqual(rules.filter(rule => rule.startsWith('RULE-SET,Project_')), expected);
       const end = rules.indexOf(`RULE-SET,giveup_direct,${direct}`);
       assert.ok(end > start);
@@ -226,8 +226,8 @@ describe('project routing priority', () => {
       assert.deepEqual(rules.slice(start, start + 5), [
         `GEOSITE,openai,${overseas}`,
         `GEOSITE,google-gemini,${overseas}`,
-        'GEOSITE,category-ai-cn,AI-CN',
-        'AND,((GEOSITE,category-ai-!cn),(GEOSITE,cn)),AI-CN',
+        `GEOSITE,category-ai-cn,${GROUP.AI_CN}`,
+        `AND,((GEOSITE,category-ai-!cn),(GEOSITE,cn)),${GROUP.AI_CN}`,
         `GEOSITE,category-ai-!cn,${overseas}`,
       ]);
     });

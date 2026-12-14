@@ -79,7 +79,7 @@ test('built bundles generate sound, platform-correct configs in a vm', () => {
     assert.equal(config.secret, undefined, `${name}: secret`);
 
     const direct = preset === 'ai' ? 'DIRECT' : GROUP.DIRECT;
-    const aiCn = config['proxy-groups'].find(group => group.name === 'AI-CN');
+    const aiCn = config['proxy-groups'].find(group => group.name === GROUP.AI_CN);
     assert.ok(rules.includes(`RULE-SET,Project_Direct_Domain,${direct}`), name);
     if (preset === 'lite') {
       assert.equal(config.tun.enable, false, `${name}: tun.enable`);
@@ -89,12 +89,12 @@ test('built bundles generate sound, platform-correct configs in a vm', () => {
       assert.ok(!rules.some(rule => rule.includes('GEOSITE,category-ai-')), name);
     } else {
       const overseas = preset === 'ai' ? GROUP.STABLE : GROUP.AI;
-      assert.ok(rules.includes('RULE-SET,Project_AI_CN_Domain,AI-CN'), name);
+      assert.ok(rules.includes(`RULE-SET,Project_AI_CN_Domain,${GROUP.AI_CN}`), name);
       assert.deepEqual(aiCn, {
-        name: 'AI-CN', type: 'select', proxies: ['DIRECT', overseas],
+        name: '🇨🇳 AI-CN', type: 'select', proxies: ['DIRECT', overseas],
       }, name);
-      assert.ok(rules.includes('GEOSITE,category-ai-cn,AI-CN'), name);
-      assert.ok(rules.includes('AND,((GEOSITE,category-ai-!cn),(GEOSITE,cn)),AI-CN'), name);
+      assert.ok(rules.includes(`GEOSITE,category-ai-cn,${GROUP.AI_CN}`), name);
+      assert.ok(rules.includes(`AND,((GEOSITE,category-ai-!cn),(GEOSITE,cn)),${GROUP.AI_CN}`), name);
       assert.ok(rules.includes(`GEOSITE,category-ai-!cn,${overseas}`), name);
     }
     if (target === 'linux') {

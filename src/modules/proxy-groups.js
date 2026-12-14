@@ -30,7 +30,7 @@ export const GROUP = {
   TALKATONE: '📞 Talkatone',
   GITHUB: '🚀 GitHub',
   AI: '🤖 AI Services',
-  AI_CN: 'AI-CN',
+  AI_CN: '🇨🇳 AI-CN',
   TIKTOK: '🎶 TikTok',
   YOUTUBE: '📹 YouTube',
   NETFLIX: '🎥 Netflix',
