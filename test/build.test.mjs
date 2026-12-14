@@ -90,8 +90,9 @@ test('built bundles generate sound, platform-correct configs in a vm', () => {
     } else {
       const overseas = preset === 'ai' ? GROUP.STABLE : GROUP.AI;
       assert.ok(rules.includes(`RULE-SET,Project_AI_CN_Domain,${GROUP.AI_CN}`), name);
+      const choices = config['proxy-groups'].find(group => group.name === overseas).proxies;
       assert.deepEqual(aiCn, {
-        name: '🇨🇳 AI-CN', type: 'select', proxies: ['DIRECT', overseas],
+        name: '🇨🇳 AI-CN', type: 'select', proxies: ['DIRECT', overseas, ...choices],
       }, name);
       assert.ok(rules.includes(`GEOSITE,category-ai-cn,${GROUP.AI_CN}`), name);
       assert.ok(rules.includes(`AND,((GEOSITE,category-ai-!cn),(GEOSITE,cn)),${GROUP.AI_CN}`), name);

@@ -178,10 +178,6 @@ function removeMissingRegionReferences(proxies, missingRegionGroupNames) {
   ));
 }
 
-function buildAiCnGroup(proxyTarget) {
-  return { name: GROUP.AI_CN, type: 'select', proxies: ['DIRECT', proxyTarget] };
-}
-
 // Build the fixed single-node egress groups used by the AI preset.
 // Regional url-test groups and AUTO/MANUAL are omitted on purpose so the
 // selected node can never drift between regions. No Direct selector is
@@ -211,7 +207,7 @@ function buildStableProxyGroups(regions, safeProxies, logger = null) {
       type: 'select',
       proxies: fixedProxies,
     },
-    buildAiCnGroup(GROUP.STABLE),
+    { name: GROUP.AI_CN, type: 'select', proxies: vendorProxies },
     {
       name: GROUP.MICROSOFT,
       type: 'select',
@@ -359,16 +355,17 @@ export function buildProxyGroups(regions, safeProxies, features, logger = null) 
 
   // AI services default to US, then nearby workable regions.
   if (features?.proxyGroups?.ai) {
+    const aiProxies = buildOrderedProxyChoices(
+      regionGroups,
+      ['us', 'sg', 'jp', 'tw'],
+      safeProxies
+    );
+    groups.push({ name: GROUP.AI, type: 'select', proxies: aiProxies });
     groups.push({
-      name: GROUP.AI,
+      name: GROUP.AI_CN,
       type: 'select',
-      proxies: buildOrderedProxyChoices(
-        regionGroups,
-        ['us', 'sg', 'jp', 'tw'],
-        safeProxies
-      ),
+      proxies: ['DIRECT', GROUP.AI, ...aiProxies],
     });
-    groups.push(buildAiCnGroup(GROUP.AI));
   }
 
   // Special services.

@@ -129,7 +129,7 @@ describe('buildProxyGroups', () => {
     assert.ok(!offNames.includes(GROUP.AI_CN));
     assert.ok(!ai.proxies.includes(GROUP.AI_CN));
     assert.deepEqual(on[onNames.indexOf(GROUP.AI) + 1], {
-      name: GROUP.AI_CN, type: 'select', proxies: ['DIRECT', GROUP.AI],
+      name: GROUP.AI_CN, type: 'select', proxies: ['DIRECT', GROUP.AI, ...ai.proxies],
     });
     assert.equal(ai.type, 'select');
     assert.equal(ai.url, undefined);
@@ -346,7 +346,7 @@ describe('buildProxyGroups stable egress', () => {
     assert.equal(groups[0].name, GROUP.STABLE);
     assert.ok(!groups[0].proxies.includes(GROUP.AI_CN));
     assert.deepEqual(groups[1], {
-      name: GROUP.AI_CN, type: 'select', proxies: ['DIRECT', GROUP.STABLE],
+      name: GROUP.AI_CN, type: 'select', proxies: ['DIRECT', GROUP.STABLE, ...groups[0].proxies],
     });
     assert.ok(groups.some(group => group.name === GROUP.MICROSOFT));
     assert.ok(groups.some(group => group.name === GROUP.APPLE));

@@ -208,6 +208,7 @@ Verge 会丢弃脚本对上表字段的写入并记录警告，保存过的 tun 
 | YouTube QUIC | `AND(UDP, 443, GEOSITE(youtube))`（`lite` / `default` / `full`） | `REJECT` |
 | 流媒体 | `GEOSITE(youtube/netflix/disney/hbo/spotify/...)` | 对应流媒体组 |
 | AI | `GEOSITE(openai/google-gemini/category-ai-!cn)` | `AI Services` |
+| 国内 AI | `GEOSITE(category-ai-cn)`、`Project_AI_CN_Domain` | `AI-CN` 默认直连，可跟随 `AI Services` 或单选地区、自动选择、手动选择及节点；`ai` 预设可跟随固定出口或单选节点 |
 | 社交 | `GEOSITE(category-communication/social-media/github/googlefcm/category-ecommerce/...)` | 对应服务组；`category-ecommerce@cn` 直连 |
 | 游戏 | `GEOSITE(steam/category-games)` | `Gaming` / `Steam` |
 | 特殊 | `GEOSITE(talkatone/onedrive/category-pt/paypal)` | 对应服务组，排在社交规则之前，OneDrive 先于 `microsoft` |

@@ -218,7 +218,7 @@ describe('preset/ai', () => {
     const names = groups.map(group => group.name);
     assert.equal(names[0], GROUP.STABLE);
     assert.deepEqual(groups.find(group => group.name === GROUP.AI_CN).proxies, [
-      'DIRECT', GROUP.STABLE,
+      'DIRECT', GROUP.STABLE, 'US01',
     ]);
     assert.ok(names.includes(GROUP.MICROSOFT));
     assert.ok(names.includes(GROUP.APPLE));
