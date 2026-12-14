@@ -54,7 +54,7 @@ describe('buildRules', () => {
   it('always includes basic rules', () => {
     const rules = buildRules(ALL_OFF);
     assert.ok(rules.some(r => r.includes('private')));
-    assert.ok(rules.some(r => r.includes('giveup_direct')));
+    assert.ok(rules.includes('RULE-SET,Project_Direct_Domain,' + GROUP.DIRECT));
   });
 
   it('proxies google-cn before the China direct fallback', () => {
@@ -223,9 +223,7 @@ describe('project routing priority', () => {
       const expected = [`RULE-SET,Project_Direct_Domain,${direct}`];
       if (overseas) expected.push(`RULE-SET,Project_AI_CN_Domain,${GROUP.AI_CN}`);
       assert.deepEqual(rules.filter(rule => rule.startsWith('RULE-SET,Project_')), expected);
-      const end = rules.indexOf(`RULE-SET,giveup_direct,${direct}`);
-      assert.ok(end > start);
-      assert.deepEqual(rules.slice(start + 1, end), expected);
+      assert.deepEqual(rules.slice(start + 1, start + 1 + expected.length), expected);
     });
 
     it(`${mode}: preserves explicit overseas routes before domestic AI exceptions`, () => {

@@ -20,7 +20,7 @@ export function buildGlobalSettings(platform, logger = null) {
     'geodata-loader': 'standard', // 标准加载器（非 memconservative）
     'geo-auto-update': true,
     'geo-update-interval': 24,
-    'geo-url': {
+    'geox-url': {
       geoip: 'https://testingcf.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@release/geoip.dat',
       geosite: 'https://testingcf.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@release/geosite.dat',
     },
@@ -63,11 +63,8 @@ export function buildRuleProviders(rulesetPath = './rulesets', rules = null, log
     const parts = url.slice(GITHUB_RAW.length).split('/');
     const owner = parts[0];
     const repo = parts[1];
-    const branch = parts[2] === 'refs' && parts[3] === 'heads' ?
-      parts[4] :
-      parts[2];
-    const pathIndex = parts[2] === 'refs' && parts[3] === 'heads' ? 5 : 3;
-    const filePath = parts.slice(pathIndex).join('/');
+    const branch = parts[2];
+    const filePath = parts.slice(3).join('/');
     return `${JSDELIVR_GH}${owner}/${repo}@${branch}/${filePath}`;
   };
   const rp = name => `${rulesetPath}/${name}`;
@@ -90,16 +87,6 @@ export function buildRuleProviders(rulesetPath = './rulesets', rules = null, log
     interval,
   });
 
-  const getClassicalFormat = path => path.endsWith('.list') ? 'text' : 'yaml';
-  const classical = (url, path) => ({
-    type: 'http',
-    behavior: 'classical',
-    format: getClassicalFormat(path),
-    url,
-    path,
-    interval,
-  });
-
   const providers = {
     Project_Direct_Domain: domain(
       gh('https://raw.githubusercontent.com/bfmhno3/clash-script-adapter/main/rules/direct.list'),
@@ -108,14 +95,6 @@ export function buildRuleProviders(rulesetPath = './rulesets', rules = null, log
     Project_AI_CN_Domain: domain(
       gh('https://raw.githubusercontent.com/bfmhno3/clash-script-adapter/main/rules/ai-cn.list'),
       rp('Project_AI_CN_Domain.list')
-    ),
-    giveup_direct: classical(
-      gh('https://raw.githubusercontent.com/Giveupmoon/Clash_Rules_Yaml/refs/heads/main/Rules/Giveup_Direct.list'),
-      rp('giveup_direct.list')
-    ),
-    giveup_proxy: classical(
-      gh('https://raw.githubusercontent.com/Giveupmoon/Clash_Rules_Yaml/refs/heads/main/Rules/Giveup_Proxy.list'),
-      rp('giveup_proxy.list')
     ),
     private_IP: ip(
       gh('https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geoip/private.mrs'),

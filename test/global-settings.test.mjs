@@ -55,9 +55,13 @@ describe('buildGlobalSettings', () => {
     }
   });
 
-  it('geo-url keeps only geoip and geosite', () => {
+  it('sets only geoip and geosite under geox-url', () => {
     const config = buildGlobalSettings('windows');
-    assert.deepEqual(Object.keys(config['geo-url']).sort(), ['geoip', 'geosite']);
+    assert.equal('geo-url' in config, false);
+    assert.deepEqual(config['geox-url'], {
+      geoip: 'https://testingcf.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@release/geoip.dat',
+      geosite: 'https://testingcf.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@release/geosite.dat',
+    });
   });
 
   it('leaves control-plane auth keys to the client', () => {
@@ -140,32 +144,24 @@ describe('buildRuleProviders', () => {
     }
   });
 
-  it('text and yaml providers explicitly declare their formats', () => {
+  it('list providers explicitly declare text format', () => {
     const providers = buildRuleProviders();
     for (const [name, provider] of Object.entries(providers)) {
       if (provider.path.endsWith('.list')) {
         assert.equal(provider.format, 'text', `${name}: format`);
       }
-      if (provider.path.endsWith('.yaml')) {
-        assert.equal(provider.format, 'yaml', `${name}: format`);
-      }
     }
   });
 
-  it('classical behavior providers must not use .mrs files', () => {
+  it('omits retired Giveup sources even when explicitly requested', () => {
+    const retired = ['giveup_direct', 'giveup_proxy'];
     const providers = buildRuleProviders();
-    for (const [name, provider] of Object.entries(providers)) {
-      if (provider.behavior === 'classical') {
-        assert.ok(
-          !provider.url.endsWith('.mrs'),
-          `${name}: classical behavior cannot use .mrs binary file, got ${provider.url}`
-        );
-        assert.ok(
-          !provider.path.endsWith('.mrs'),
-          `${name}: classical behavior cannot use .mrs path, got ${provider.path}`
-        );
-      }
+    for (const name of retired) assert.equal(name in providers, false, name);
+    for (const provider of Object.values(providers)) {
+      assert.doesNotMatch(provider.url, /Giveupmoon/i);
     }
+    const rules = retired.map(name => `RULE-SET,${name},DIRECT`);
+    assert.deepEqual(buildRuleProviders(undefined, rules), {});
   });
 
   it('full preset only includes providers referenced by RULE-SET rules', () => {

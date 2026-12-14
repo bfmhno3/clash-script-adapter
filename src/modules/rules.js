@@ -8,8 +8,6 @@ function buildBasicRules(proxyTarget, enableAi, directTarget = GROUP.DIRECT) {
     'RULE-SET,private_IP,' + directTarget + ',no-resolve',
     'RULE-SET,Project_Direct_Domain,' + directTarget,
     ...(enableAi ? ['RULE-SET,Project_AI_CN_Domain,' + GROUP.AI_CN] : []),
-    'RULE-SET,giveup_direct,' + directTarget,
-    'RULE-SET,giveup_proxy,' + proxyTarget,
     'RULE-SET,Custom_Direct_Domain,' + directTarget,
     'RULE-SET,Custom_Direct_IP,' + directTarget + ',no-resolve',
     'RULE-SET,Custom_Proxy_Domain,' + proxyTarget,
