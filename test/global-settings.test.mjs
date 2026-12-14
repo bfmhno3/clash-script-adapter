@@ -1,5 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
 import { buildGlobalSettings, buildRuleProviders } from '../src/modules/global-settings.js';
 import { GROUP } from '../src/modules/proxy-groups.js';
@@ -68,10 +69,43 @@ describe('buildGlobalSettings', () => {
 });
 
 describe('buildRuleProviders', () => {
-  it('returns only providers referenced by RULE-SET rules', () => {
+  it('keeps project lists disjoint and in domain text format', () => {
+    const seen = new Set();
+    for (const [file, required] of [
+      ['direct.list', ['+.juaiapi.com']],
+      ['ai-cn.list', ['+.qoder.com', '+.qoder.sh', '+.qoder.com.cn', '+.qoder.cn']],
+    ]) {
+      const text = readFileSync(new URL(`../rules/${file}`, import.meta.url), 'utf8');
+      const domains = text.split('\n').map(line => line.trim())
+        .filter(line => line && !line.startsWith('#'));
+      for (const domain of domains) {
+        assert.match(domain, /^(?:\+\.)?(?:[a-z0-9-]+\.)+[a-z0-9-]+$/);
+        assert.ok(!seen.has(domain), `Duplicate: ${domain}`);
+        seen.add(domain);
+      }
+      for (const domain of required) assert.ok(domains.includes(domain), domain);
+    }
+  });
+
+  it('loads project domain lists over HTTP without inline payloads', () => {
     const providers = buildRuleProviders();
-    const keys = Object.keys(providers);
-    assert.equal(keys.length, 15);
+    for (const [name, file] of [
+      ['Project_Direct_Domain', 'direct.list'],
+      ['Project_AI_CN_Domain', 'ai-cn.list'],
+    ]) {
+      assert.deepEqual(providers[name], {
+        type: 'http', behavior: 'domain', format: 'text', interval: 28800,
+        path: `./rulesets/${name}.list`,
+        url: `https://testingcf.jsdelivr.net/gh/bfmhno3/clash-script-adapter@main/rules/${file}`,
+      });
+    }
+  });
+
+  it('returns only providers referenced by RULE-SET rules', () => {
+    const providers = buildRuleProviders('./custom', ['RULE-SET,Project_AI_CN_Domain,DIRECT']);
+    assert.deepEqual(Object.keys(providers), ['Project_AI_CN_Domain']);
+    assert.equal(providers.Project_AI_CN_Domain.path, './custom/Project_AI_CN_Domain.list');
+    assert.deepEqual(buildRuleProviders(undefined, []), {});
   });
 
   it('each provider has required fields', () => {
