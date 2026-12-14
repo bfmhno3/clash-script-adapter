@@ -44,6 +44,8 @@ function buildAiRules(proxyTarget) {
   return [
     'GEOSITE,openai,' + proxyTarget,
     'GEOSITE,google-gemini,' + proxyTarget,
+    'GEOSITE,category-ai-cn,' + GROUP.AI_CN,
+    'AND,((GEOSITE,category-ai-!cn),(GEOSITE,cn)),' + GROUP.AI_CN,
     'GEOSITE,category-ai-!cn,' + proxyTarget,
   ];
 }
