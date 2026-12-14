@@ -75,7 +75,7 @@ export function buildRuleProviders(rulesetPath = './rulesets', rules = null, log
   const domain = (url, path) => ({
     type: 'http',
     behavior: 'domain',
-    format: path.endsWith('.list') ? 'text' : 'mrs',
+    format: 'mrs',
     url,
     path,
     interval,
@@ -101,14 +101,6 @@ export function buildRuleProviders(rulesetPath = './rulesets', rules = null, log
   });
 
   const providers = {
-    Project_Direct_Domain: domain(
-      gh('https://raw.githubusercontent.com/bfmhno3/clash-script-adapter/main/rules/direct.list'),
-      rp('Project_Direct_Domain.list')
-    ),
-    Project_AI_CN_Domain: domain(
-      gh('https://raw.githubusercontent.com/bfmhno3/clash-script-adapter/main/rules/ai-cn.list'),
-      rp('Project_AI_CN_Domain.list')
-    ),
     giveup_direct: classical(
       gh('https://raw.githubusercontent.com/Giveupmoon/Clash_Rules_Yaml/refs/heads/main/Rules/Giveup_Direct.list'),
       rp('giveup_direct.list')

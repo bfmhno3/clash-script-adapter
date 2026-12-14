@@ -9,7 +9,7 @@ describe('GROUP constants', () => {
       'AUTO', 'MANUAL', 'DIRECT', 'STABLE', 'ADBLOCK', 'CATCH_ALL', 'NON_STD',
       'HK', 'US', 'JP', 'SG', 'TW', 'KR', 'CA', 'GB', 'FR', 'DE', 'NL', 'TR', 'RU',
       'OTHER', 'HOME', 'LOW',
-      'IM', 'SOCIAL', 'TALKATONE', 'GITHUB', 'AI', 'AI_CN',
+      'IM', 'SOCIAL', 'TALKATONE', 'GITHUB', 'AI',
       'TIKTOK', 'YOUTUBE', 'NETFLIX', 'DISNEY', 'HBO', 'PRIMEVIDEO', 'APPLETV',
       'EMBY', 'SPOTIFY', 'BAHAMUT', 'MEDIA', 'ECOMMERCE', 'FCM', 'GOOGLE', 'APPLE',
       'MICROSOFT', 'ONEDRIVE', 'PAYPAL', 'GAMING', 'STEAM', 'PT', 'SPEEDTEST',
@@ -126,11 +126,6 @@ describe('buildProxyGroups', () => {
     assert.ok(onNames.includes(GROUP.AI));
     assert.ok(!offNames.includes(GROUP.AI));
     const ai = on.find(g => g.name === GROUP.AI);
-    assert.ok(!offNames.includes(GROUP.AI_CN));
-    assert.ok(!ai.proxies.includes(GROUP.AI_CN));
-    assert.deepEqual(on[onNames.indexOf(GROUP.AI) + 1], {
-      name: GROUP.AI_CN, type: 'select', proxies: ['DIRECT', GROUP.AI],
-    });
     assert.equal(ai.type, 'select');
     assert.equal(ai.url, undefined);
     assert.equal(ai.interval, undefined);
@@ -340,16 +335,14 @@ const STABLE_FEATURES = {
 };
 
 describe('buildProxyGroups stable egress', () => {
-  it('puts fixed exit first and offers it to AI-CN alongside vendor groups', () => {
+  it('builds only the fixed exit, Microsoft, and Apple groups in that order', () => {
     const groups = buildProxyGroups(REGIONS_MAP, ['US01', 'HK01', 'HK02'], STABLE_FEATURES);
 
-    assert.equal(groups[0].name, GROUP.STABLE);
-    assert.ok(!groups[0].proxies.includes(GROUP.AI_CN));
-    assert.deepEqual(groups[1], {
-      name: GROUP.AI_CN, type: 'select', proxies: ['DIRECT', GROUP.STABLE],
-    });
-    assert.ok(groups.some(group => group.name === GROUP.MICROSOFT));
-    assert.ok(groups.some(group => group.name === GROUP.APPLE));
+    assert.deepEqual(groups.map(group => group.name), [
+      GROUP.STABLE,
+      GROUP.MICROSOFT,
+      GROUP.APPLE,
+    ]);
   });
 
   it('emits no dedicated Direct selector', () => {
@@ -405,9 +398,6 @@ describe('buildProxyGroups stable egress', () => {
     }, ['DIRECT'], STABLE_FEATURES);
 
     assert.deepEqual(groups.find(group => group.name === GROUP.STABLE).proxies, ['DIRECT']);
-    assert.deepEqual(groups.find(group => group.name === GROUP.AI_CN).proxies, [
-      'DIRECT', GROUP.STABLE,
-    ]);
     assert.deepEqual(groups.find(group => group.name === GROUP.APPLE).proxies, [
       'DIRECT',
       GROUP.STABLE,

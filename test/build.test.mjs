@@ -8,7 +8,6 @@ import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 
 import { PLATFORM_TARGETS } from '../src/modules/platform.js';
-import { GROUP } from '../src/modules/proxy-groups.js';
 import { buildIntegrityFixture, collectConfigProblems } from './helpers/config-integrity.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -78,23 +77,8 @@ test('built bundles generate sound, platform-correct configs in a vm', () => {
     assert.ok(config.tun['route-exclude-address'].includes('100.64.0.0/10'), `${name}: exclude`);
     assert.equal(config.secret, undefined, `${name}: secret`);
 
-    const direct = preset === 'ai' ? 'DIRECT' : GROUP.DIRECT;
-    const aiCn = config['proxy-groups'].find(group => group.name === 'AI-CN');
-    const targetAiCn = preset === 'lite' ? direct : 'AI-CN';
-    assert.ok(rules.includes(`RULE-SET,Project_Direct_Domain,${direct}`), name);
-    assert.ok(rules.includes(`RULE-SET,Project_AI_CN_Domain,${targetAiCn}`), name);
     if (preset === 'lite') {
       assert.equal(config.tun.enable, false, `${name}: tun.enable`);
-      assert.equal(aiCn, undefined, name);
-      assert.ok(!rules.some(rule => rule.includes('GEOSITE,category-ai-')), name);
-    } else {
-      const overseas = preset === 'ai' ? GROUP.STABLE : GROUP.AI;
-      assert.deepEqual(aiCn, {
-        name: 'AI-CN', type: 'select', proxies: ['DIRECT', overseas],
-      }, name);
-      assert.ok(rules.includes('GEOSITE,category-ai-cn,AI-CN'), name);
-      assert.ok(rules.includes('AND,((GEOSITE,category-ai-!cn),(GEOSITE,cn)),AI-CN'), name);
-      assert.ok(rules.includes(`GEOSITE,category-ai-!cn,${overseas}`), name);
     }
     if (target === 'linux') {
       assert.equal(config.tun['auto-redirect'], true, `${name}: auto-redirect`);

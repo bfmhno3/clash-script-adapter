@@ -30,7 +30,6 @@ export const GROUP = {
   TALKATONE: '📞 Talkatone',
   GITHUB: '🚀 GitHub',
   AI: '🤖 AI Services',
-  AI_CN: 'AI-CN',
   TIKTOK: '🎶 TikTok',
   YOUTUBE: '📹 YouTube',
   NETFLIX: '🎥 Netflix',
@@ -178,10 +177,6 @@ function removeMissingRegionReferences(proxies, missingRegionGroupNames) {
   ));
 }
 
-function buildAiCnGroup(proxyTarget) {
-  return { name: GROUP.AI_CN, type: 'select', proxies: ['DIRECT', proxyTarget] };
-}
-
 // Build the fixed single-node egress groups used by the AI preset.
 // Regional url-test groups and AUTO/MANUAL are omitted on purpose so the
 // selected node can never drift between regions. No Direct selector is
@@ -211,7 +206,6 @@ function buildStableProxyGroups(regions, safeProxies, logger = null) {
       type: 'select',
       proxies: fixedProxies,
     },
-    buildAiCnGroup(GROUP.STABLE),
     {
       name: GROUP.MICROSOFT,
       type: 'select',
@@ -368,7 +362,6 @@ export function buildProxyGroups(regions, safeProxies, features, logger = null) 
         safeProxies
       ),
     });
-    groups.push(buildAiCnGroup(GROUP.AI));
   }
 
   // Special services.
