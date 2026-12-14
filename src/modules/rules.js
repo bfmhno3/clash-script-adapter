@@ -2,10 +2,12 @@ import { GROUP } from './proxy-groups.js';
 
 // ====== Basic rules (always included) ======
 // Private networks, custom rulesets, and China-direct services.
-function buildBasicRules(proxyTarget, directTarget = GROUP.DIRECT) {
+function buildBasicRules(proxyTarget, aiCnTarget, directTarget = GROUP.DIRECT) {
   return [
     'GEOSITE,private,' + directTarget,
     'RULE-SET,private_IP,' + directTarget + ',no-resolve',
+    'RULE-SET,Project_Direct_Domain,' + directTarget,
+    'RULE-SET,Project_AI_CN_Domain,' + aiCnTarget,
     'RULE-SET,giveup_direct,' + directTarget,
     'RULE-SET,giveup_proxy,' + proxyTarget,
     'RULE-SET,Custom_Direct_Domain,' + directTarget,
@@ -122,7 +124,7 @@ const TAIL_RULES = [
 // ships no dedicated Direct selector, so no rule can be switched away from it.
 function buildStableRules(platform, features) {
   return [
-    ...buildBasicRules(GROUP.STABLE, 'DIRECT'),
+    ...buildBasicRules(GROUP.STABLE, GROUP.AI_CN, 'DIRECT'),
     ...buildAiRules(GROUP.STABLE),
     'GEOSITE,apple-intelligence,' + GROUP.STABLE,
     'DOMAIN-SUFFIX,openai.azure.com,' + GROUP.STABLE,
@@ -159,7 +161,7 @@ export function buildRules(features, platform, logger = null) {
   }
 
   const rules = [
-    ...buildBasicRules(GROUP.MANUAL),
+    ...buildBasicRules(GROUP.MANUAL, features.rules.ai ? GROUP.AI_CN : GROUP.DIRECT),
     ...(features.rules.adBlock ? ['GEOSITE,category-ads-all,' + GROUP.ADBLOCK] : []),
     // Rejecting QUIC makes YouTube fall back to TCP/TLS, which stays stable
     // on airports with missing or throttled UDP.
