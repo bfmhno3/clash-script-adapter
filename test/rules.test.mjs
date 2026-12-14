@@ -1,9 +1,153 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
+import { features as liteFeatures } from '../src/features/lite.js';
+import { features as defaultFeatures } from '../src/features/default.js';
+import { features as fullFeatures } from '../src/features/full.js';
+import { features as aiFeatures } from '../src/features/ai.js';
 import { buildRules } from '../src/modules/rules.js';
 import { GROUP, buildProxyGroups } from '../src/modules/proxy-groups.js';
 import { getRuleTarget } from './helpers/config-integrity.mjs';
+
+// Known overlaps only: GeoSite 58e9d88 (full export 7f884e9), Custom f037659.
+// Assume UDP support and supply IP conditions only for already known addresses.
+function firstApplicableRule(rules, conditions) {
+  return rules.find(rule => rule.startsWith('MATCH,') ||
+    conditions.some(condition => rule.startsWith(condition + ',')));
+}
+
+const presets = {lite: liteFeatures, default: defaultFeatures, full: fullFeatures, ai: aiFeatures};
+const customProxy = 'RULE-SET,Custom_Proxy_Domain';
+const customDirect = 'RULE-SET,Custom_Direct_Domain';
+const games = 'GEOSITE,category-games';
+const media = 'GEOSITE,category-entertainment';
+const steam = 'GEOSITE,steam';
+const cn = 'GEOSITE,cn';
+const gfw = 'GEOSITE,gfw';
+const microsoft = 'GEOSITE,microsoft';
+const google = 'GEOSITE,google';
+const googleCn = 'GEOSITE,google-cn';
+const overseasAi = 'GEOSITE,category-ai-!cn';
+const shop = 'GEOSITE,category-ecommerce';
+const domesticShop = 'AND,((GEOSITE,category-ecommerce),(GEOSITE,cn))';
+const quic = 'AND,((NETWORK,UDP),(DST-PORT,443),(GEOSITE,youtube))';
+const udp = 'AND,((NETWORK,UDP),(DST-PORT,41641/9993))';
+const nonStandard = 'NOT,((DST-PORT,80/443/8080/8443))';
+
+it('puts Linux daemons between private and project rules before ad blocking', () => {
+  assert.deepEqual(buildRules(fullFeatures, 'linux').slice(0, 7), [
+    'GEOSITE,private,' + GROUP.DIRECT,
+    'RULE-SET,private_IP,' + GROUP.DIRECT + ',no-resolve',
+    'PROCESS-NAME,tailscaled,DIRECT',
+    'PROCESS-NAME,zerotier-one,DIRECT',
+    'RULE-SET,Project_Direct_Domain,' + GROUP.DIRECT,
+    'RULE-SET,Project_AI_CN_Domain,' + GROUP.AI_CN,
+    'GEOSITE,category-ads-all,' + GROUP.ADBLOCK,
+  ]);
+});
+
+for (const [name, features] of Object.entries(presets)) {
+  describe(`${name} first matches`, () => {
+    const rules = buildRules(features, 'linux');
+    const stable = name === 'ai';
+    const social = name === 'default' || name === 'full';
+    const direct = stable ? 'DIRECT' : GROUP.DIRECT;
+    const proxy = stable ? GROUP.STABLE : GROUP.MANUAL;
+    const ai = stable ? GROUP.STABLE : GROUP.AI;
+    const fallback = 'MATCH,' + (stable ? GROUP.STABLE : GROUP.CATCH_ALL);
+    const viaCustom = `${customProxy},${proxy}`;
+    const viaGoogleCn = `${googleCn},${proxy}`;
+    const youtube = ['GEOSITE,youtube', googleCn, google, media, gfw];
+
+    function sample(host, conditions, expected) {
+      it(host, () => {
+        assert.equal(firstApplicableRule(rules, conditions), expected, `${name}: ${host}`);
+      });
+    }
+
+    sample('7k7k.com', [games, cn, 'GEOSITE,category-games-cn'],
+      'GEOSITE,category-games-cn,' + direct);
+    sample('xboxlive.cn', [games, cn, 'GEOSITE,category-games@cn', microsoft, media],
+      'GEOSITE,category-games@cn,' + direct);
+    sample('cm.steampowered.com', [games, media, steam, 'RULE-SET,Steam_CDN_Domain'],
+      'RULE-SET,Steam_CDN_Domain,' + direct);
+    sample('download.epicgames.com', [games, media, 'GEOSITE,category-game-platforms-download'],
+      'GEOSITE,category-game-platforms-download,' + direct);
+    const cdn = 'RULE-SET,Steam_CDN_IP';
+    sample('103.10.124.1', [cdn], `${cdn},${direct},no-resolve`);
+    // Synthetic overlap, not a DNS assertion.
+    sample('103.10.124.1 with Steam', [cdn, steam, games], `${cdn},${direct},no-resolve`);
+    sample('gemini.gstatic.com', [customProxy, 'GEOSITE,google-gemini', overseasAi, google, gfw],
+      name === 'lite' ? viaCustom : 'GEOSITE,google-gemini,' + ai);
+    sample('mtalk.google.com TCP 5228', [customProxy, 'GEOSITE,googlefcm', google, gfw, nonStandard],
+      social ? 'GEOSITE,googlefcm,' + GROUP.FCM : viaCustom);
+    sample('onedrive.live.com', [customProxy, 'GEOSITE,onedrive', microsoft, gfw],
+      name === 'full' ? 'GEOSITE,onedrive,' + GROUP.ONEDRIVE : viaCustom);
+    sample('audio-ak-spotify-com.akamaized.net', [customDirect, 'GEOSITE,spotify', media],
+      stable ? `${customDirect},${direct}` : 'GEOSITE,spotify,' + GROUP.SPOTIFY);
+    sample('tiktokcdn.com.akamaized.net', [customDirect, 'GEOSITE,tiktok', media],
+      social ? 'GEOSITE,tiktok,' + GROUP.TIKTOK : `${customDirect},${direct}`);
+    sample('adservice.google.com', [googleCn, google, gfw, 'GEOSITE,category-ads-all'],
+      social ? 'GEOSITE,category-ads-all,' + GROUP.ADBLOCK : viaGoogleCn);
+    sample('dl.google.com', [googleCn, google, gfw], viaGoogleCn);
+    sample('redirector.c.youtubeeducation.com TCP 443', youtube,
+      stable ? viaGoogleCn : 'GEOSITE,youtube,' + GROUP.YOUTUBE);
+    sample('redirector.c.youtubeeducation.com UDP 443', [...youtube, quic],
+      stable ? viaGoogleCn : quic + ',REJECT');
+    if (!stable) {
+      sample('fast.com', ['GEOSITE,netflix', 'GEOSITE,category-speedtest', media, gfw],
+        'GEOSITE,netflix,' + GROUP.NETFLIX);
+    }
+    if (social) {
+      sample('store.steampowered.com', [steam, games, media, gfw], steam + ',' + GROUP.STEAM);
+      for (const [host, ...extra] of [
+        ['epicgames.com'], ['xbox.com', microsoft], ['genshinimpact.com', cn],
+        ['hoyoverse.com', customProxy],
+      ]) {
+        sample(host, [games, media, ...extra], games + ',' + GROUP.GAMING);
+      }
+      sample('walmart.cn', [shop, cn, domesticShop, shop + '@cn'], shop + '@cn,' + direct);
+      sample('airbnb.cn', [shop, cn, domesticShop], domesticShop + ',' + direct);
+      sample('airbnb.com', [shop], shop + ',' + GROUP.ECOMMERCE);
+      sample('149.154.160.1 UDP 9993', ['RULE-SET,telegram', udp, nonStandard],
+        'RULE-SET,telegram,' + GROUP.IM + ',no-resolve');
+    }
+    if (name !== 'lite') {
+      const domesticAi = 'AND,((GEOSITE,category-ai-!cn),(GEOSITE,cn))';
+      sample('api.qoder.com', [overseasAi, cn, domesticAi], domesticAi + ',' + GROUP.AI_CN);
+      sample('githubcopilot.com', [overseasAi, 'GEOSITE,github', microsoft, gfw],
+        overseasAi + ',' + ai);
+    }
+
+    const daemon = ['PROCESS-NAME,tailscaled', customProxy];
+    sample('tailscale.com with daemon', daemon, 'PROCESS-NAME,tailscaled,DIRECT');
+    sample('tailscale.com without process', [customProxy], viaCustom);
+    sample('UDP 9993 without service', [udp, nonStandard], udp + ',DIRECT');
+    it('uses Custom for tailscale.com on Android', () => {
+      assert.equal(firstApplicableRule(buildRules(features, 'android'), daemon), viaCustom, name);
+    });
+    it('disables both daemon and UDP exceptions', () => {
+      const off = buildRules({...features, rules: {...features.rules, p2pDirect: false}}, 'linux');
+      assert.ok(!off.some(rule => rule.startsWith('PROCESS-NAME,') || rule.startsWith(udp + ',')));
+      assert.equal(firstApplicableRule(off, [udp, nonStandard]),
+        stable ? fallback : nonStandard + ',' + GROUP.NON_STD, name);
+    });
+    it('uses each provider once and places project lists before Custom', () => {
+      const providers = rules.filter(r => r.startsWith('RULE-SET,')).map(r => r.split(',')[1]);
+      assert.deepEqual(providers, [...new Set(providers)]);
+      const custom = providers.findIndex(p => p.startsWith('Custom_'));
+      assert.ok(custom >= 0);
+      const prefix = providers.slice(0, custom);
+      assert.ok(prefix.includes('Project_Direct_Domain'));
+      if (name !== 'lite') assert.ok(prefix.includes('Project_AI_CN_Domain'));
+    });
+    it('ends with exactly one fallback', () => {
+      assert.equal(firstApplicableRule(rules, []), fallback);
+      assert.deepEqual(rules.filter(rule => rule.startsWith('MATCH,')), [fallback]);
+      assert.equal(rules.at(-1), fallback);
+    });
+  });
+}
 
 const ALL_ON = {
   rules: {

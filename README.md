@@ -212,8 +212,9 @@ Verge 会丢弃脚本对上表字段的写入并记录警告，保存过的 tun 
 | 流媒体 | `GEOSITE(youtube/netflix/disney/hbo/spotify/...)` | 对应流媒体组 |
 | AI | `GEOSITE(openai/google-gemini/category-ai-!cn)` | `AI Services` |
 | 国内 AI | `GEOSITE(category-ai-cn)`、`Project_AI_CN_Domain` | `AI-CN` 默认直连，可跟随 `AI Services` 或单选地区、自动选择、手动选择及节点；`ai` 预设可跟随固定出口或单选节点 |
-| 社交 | `GEOSITE(category-communication/social-media/github/googlefcm/category-ecommerce/...)` | 对应服务组；`category-ecommerce@cn` 直连 |
-| 游戏 | `GEOSITE(steam/category-games)` | `Gaming` / `Steam` |
+| 社交 | `GEOSITE(category-communication/social-media/github/googlefcm/category-ecommerce/...)` | 对应服务组；`category-ecommerce@cn` 和同时命中 `category-ecommerce` 与 `cn` 的域名直连 |
+| 国内游戏和下载 | `category-games@cn`、`category-games-cn`、Steam CDN、`category-game-platforms-download` | 所有预设直连 |
+| 海外游戏 | `GEOSITE(steam/category-games)`（`default` / `full`） | 先匹配 `Steam`，再匹配 `Gaming` |
 | 特殊 | `GEOSITE(talkatone/onedrive/category-pt/paypal)` | 对应服务组，排在社交规则之前，OneDrive 先于 `microsoft` |
 | P2P | `PROCESS-NAME(tailscaled/zerotier-one)`、UDP 41641/9993 | `DIRECT` |
 | 非标准端口 | `NOT(DST-PORT 80/443/8080/8443)` | `Non-Standard Ports`（默认 `DIRECT`） |
@@ -221,7 +222,9 @@ Verge 会丢弃脚本对上表字段的写入并记录警告，保存过的 tun 
 
 YouTube 的 QUIC 被拒绝后会回退到 TCP/TLS，在 UDP 缺失或被限速的机场上更稳定。
 
-`ai` 的规则顺序为：基础规则、AI 规则、GitHub、Apple/Microsoft、P2P 直连、国内直连、`MATCH`。GitHub 在 Microsoft 之前匹配，避免 GitHub 流量跟随 Microsoft 默认直连。
+私网规则之后优先匹配 P2P 守护进程，UDP 端口只在服务规则之后兜底。普通预设中，已启用的流媒体、AI、特殊服务、游戏及 GitHub、测速、FCM、TikTok 优先于 Custom 和 `google-cn`，再匹配厂商和泛类。
+
+`ai` 的规则顺序为：基础直连和项目规则、AI 规则、GitHub、Custom 和 `google-cn`、Apple/Microsoft、P2P 端口、国内直连、`MATCH`。
 
 ## 配置与日志
 

@@ -1,23 +1,32 @@
 import { GROUP } from './proxy-groups.js';
 
 // ====== Basic rules (always included) ======
-// Private networks, custom rulesets, and China-direct services.
-function buildBasicRules(proxyTarget, enableAi, directTarget = GROUP.DIRECT) {
+function buildBasicRules(features, processRules, directTarget) {
   return [
     'GEOSITE,private,' + directTarget,
     'RULE-SET,private_IP,' + directTarget + ',no-resolve',
+    ...processRules,
     'RULE-SET,Project_Direct_Domain,' + directTarget,
-    ...(enableAi ? ['RULE-SET,Project_AI_CN_Domain,' + GROUP.AI_CN] : []),
+    ...(features.rules.stableEgress || features.rules.ai ?
+      ['RULE-SET,Project_AI_CN_Domain,' + GROUP.AI_CN] : []),
+    ...(!features.rules.stableEgress && features.rules.adBlock ?
+      ['GEOSITE,category-ads-all,' + GROUP.ADBLOCK] : []),
+    'GEOSITE,category-games@cn,' + directTarget,
+    'GEOSITE,category-games-cn,' + directTarget,
+    'RULE-SET,Steam_CDN_Domain,' + directTarget,
+    'RULE-SET,Steam_CDN_IP,' + directTarget + ',no-resolve',
+    'GEOSITE,category-game-platforms-download,' + directTarget,
+    'GEOSITE,category-public-tracker,' + directTarget,
+  ];
+}
+
+function buildCustomRules(proxyTarget, directTarget) {
+  return [
     'RULE-SET,Custom_Direct_Domain,' + directTarget,
     'RULE-SET,Custom_Direct_IP,' + directTarget + ',no-resolve',
     'RULE-SET,Custom_Proxy_Domain,' + proxyTarget,
     'RULE-SET,Custom_Proxy_IP,' + proxyTarget + ',no-resolve',
     'GEOSITE,google-cn,' + proxyTarget,
-    'GEOSITE,category-games@cn,' + directTarget,
-    'RULE-SET,Steam_CDN_Domain,' + directTarget,
-    'RULE-SET,Steam_CDN_IP,' + directTarget + ',no-resolve',
-    'GEOSITE,category-game-platforms-download,' + directTarget,
-    'GEOSITE,category-public-tracker,' + directTarget,
   ];
 }
 
@@ -49,18 +58,21 @@ function buildAiRules(proxyTarget) {
 }
 
 // ====== Social, communication, and common service rules ======
+const SOCIAL_SERVICE_RULES = [
+  'GEOSITE,github,' + GROUP.GITHUB,
+  'GEOSITE,category-speedtest,' + GROUP.SPEEDTEST,
+  'GEOSITE,googlefcm,' + GROUP.FCM,
+  'GEOSITE,tiktok,' + GROUP.TIKTOK,
+];
+
 const SOCIAL_RULES = [
   'GEOSITE,category-communication,' + GROUP.IM,
   'GEOSITE,category-social-media-!cn,' + GROUP.SOCIAL,
-  'GEOSITE,github,' + GROUP.GITHUB,
-  'GEOSITE,category-speedtest,' + GROUP.SPEEDTEST,
   'GEOSITE,apple,' + GROUP.APPLE,
   'GEOSITE,microsoft,' + GROUP.MICROSOFT,
-  'GEOSITE,googlefcm,' + GROUP.FCM,
   'GEOSITE,google,' + GROUP.GOOGLE,
-  'GEOSITE,tiktok,' + GROUP.TIKTOK,
-  // The @cn rule keeps domestic shops direct before the proxied e-commerce rule.
   'GEOSITE,category-ecommerce@cn,' + GROUP.DIRECT,
+  'AND,((GEOSITE,category-ecommerce),(GEOSITE,cn)),' + GROUP.DIRECT,
   'GEOSITE,category-ecommerce,' + GROUP.ECOMMERCE,
   'GEOSITE,category-entertainment,' + GROUP.MEDIA,
   'GEOSITE,gfw,' + GROUP.MANUAL,
@@ -97,14 +109,6 @@ const P2P_PROCESS_NAMES = {
   unknown: ['tailscaled', 'tailscaled.exe', 'zerotier-one', 'zerotier-one_x64.exe'],
 };
 
-// Builtin DIRECT keeps the rules valid in presets without a Direct group.
-function buildP2pRules(platform) {
-  return [
-    ...(P2P_PROCESS_NAMES[platform] || []).map(name => 'PROCESS-NAME,' + name + ',DIRECT'),
-    'AND,((NETWORK,UDP),(DST-PORT,41641/9993)),DIRECT',
-  ];
-}
-
 // Traffic on other ports (BT, games, P2P) stays off the airport by default.
 const NON_STANDARD_PORT_RULE =
   'NOT,((DST-PORT,80/443/8080/8443)),' + GROUP.NON_STD;
@@ -122,17 +126,18 @@ const TAIL_RULES = [
 // capture AI hostnames; everything unmatched still exits the fixed node.
 // Direct targets use the builtin DIRECT outbound: the fixed-egress config
 // ships no dedicated Direct selector, so no rule can be switched away from it.
-function buildStableRules(platform, features) {
+function buildStableRules(features, processRules, udpRules) {
   return [
-    ...buildBasicRules(GROUP.STABLE, true, 'DIRECT'),
+    ...buildBasicRules(features, processRules, 'DIRECT'),
     ...buildAiRules(GROUP.STABLE),
     'GEOSITE,apple-intelligence,' + GROUP.STABLE,
     'DOMAIN-SUFFIX,openai.azure.com,' + GROUP.STABLE,
     'DOMAIN-SUFFIX,cognitiveservices.azure.com,' + GROUP.STABLE,
     'GEOSITE,github,' + GROUP.GITHUB,
+    ...buildCustomRules(GROUP.STABLE, 'DIRECT'),
     'GEOSITE,apple,' + GROUP.APPLE,
     'GEOSITE,microsoft,' + GROUP.MICROSOFT,
-    ...(features.rules.p2pDirect ? buildP2pRules(platform) : []),
+    ...udpRules,
     'GEOSITE,cn,DIRECT',
     'RULE-SET,cn-ip,DIRECT,no-resolve',
     'MATCH,' + GROUP.STABLE,
@@ -146,13 +151,19 @@ function buildStableRules(platform, features) {
  * @returns {string[]} Rules in Clash format.
  */
 export function buildRules(features, platform, logger = null) {
-  if (features?.rules?.stableEgress) {
-    const rules = buildStableRules(platform, features);
+  // Daemons take priority, but other services can share their UDP ports.
+  const processRules = features.rules.p2pDirect ?
+    (P2P_PROCESS_NAMES[platform] || []).map(name => 'PROCESS-NAME,' + name + ',DIRECT') : [];
+  const udpRules = features.rules.p2pDirect ?
+    ['AND,((NETWORK,UDP),(DST-PORT,41641/9993)),DIRECT'] : [];
+
+  if (features.rules.stableEgress) {
+    const rules = buildStableRules(features, processRules, udpRules);
     if (logger) {
       logger.info('rules-built', {
         mode: 'stable',
         p2pDirect: features.rules.p2pDirect === true,
-        p2pRuleCount: features.rules.p2pDirect ? buildP2pRules(platform).length : 0,
+        p2pRuleCount: processRules.length + udpRules.length,
         platform,
         ruleCount: rules.length,
         stableEgress: true,
@@ -162,8 +173,7 @@ export function buildRules(features, platform, logger = null) {
   }
 
   const rules = [
-    ...buildBasicRules(GROUP.MANUAL, features.rules.ai),
-    ...(features.rules.adBlock ? ['GEOSITE,category-ads-all,' + GROUP.ADBLOCK] : []),
+    ...buildBasicRules(features, processRules, GROUP.DIRECT),
     // Rejecting QUIC makes YouTube fall back to TCP/TLS, which stays stable
     // on airports with missing or throttled UDP.
     ...(features.rules.streaming && features.rules.youtubeQuicBlock ?
@@ -172,9 +182,11 @@ export function buildRules(features, platform, logger = null) {
     ...(features.rules.ai ? buildAiRules(GROUP.AI) : []),
     // Special rules precede social so OneDrive wins over the microsoft GEOSITE.
     ...(features.rules.special ? SPECIAL_RULES : []),
-    ...(features.rules.social ? SOCIAL_RULES : []),
     ...(features.rules.gaming ? GAMING_RULES : []),
-    ...(features.rules.p2pDirect ? buildP2pRules(platform) : []),
+    ...(features.rules.social ? SOCIAL_SERVICE_RULES : []),
+    ...buildCustomRules(GROUP.MANUAL, GROUP.DIRECT),
+    ...(features.rules.social ? SOCIAL_RULES : []),
+    ...udpRules,
     NON_STANDARD_PORT_RULE,
     ...TAIL_RULES,
   ];
@@ -185,7 +197,7 @@ export function buildRules(features, platform, logger = null) {
       ai: features.rules.ai,
       gaming: features.rules.gaming,
       p2pDirect: features.rules.p2pDirect === true,
-      p2pRuleCount: features.rules.p2pDirect ? buildP2pRules(platform).length : 0,
+      p2pRuleCount: processRules.length + udpRules.length,
       platform,
       ruleCount: rules.length,
       social: features.rules.social,

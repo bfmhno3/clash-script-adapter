@@ -33,7 +33,8 @@ test('preset builds remove disabled feature branches', () => {
   const ai = readDist('ai');
 
   assert.equal(lite.includes('GEOSITE,openai'), false, 'lite: AI rules');
-  assert.equal(lite.includes('GEOSITE,steam'), false, 'lite: gaming rules');
+  assert.equal(lite.includes('GEOSITE,steam,'), false, 'lite: Steam rules');
+  assert.equal(lite.includes('GEOSITE,category-games,'), false, 'lite: gaming rules');
   assert.equal(lite.includes('time.cloudflare.com'), false, 'lite: NTP');
   assert.equal(lite.includes('GEOSITE,netflix'), true, 'lite: streaming stays');
 
@@ -79,6 +80,36 @@ test('built bundles generate sound, platform-correct configs in a vm', () => {
     assert.equal(config.secret, undefined, `${name}: secret`);
 
     const direct = preset === 'ai' ? 'DIRECT' : GROUP.DIRECT;
+    assert.deepEqual(config['geox-url'], {
+      geoip: 'https://testingcf.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@release/geoip.dat',
+      geosite: 'https://testingcf.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@release/geosite.dat',
+    }, name);
+    assert.equal('geo-url' in config, false, name);
+    const providers = config['rule-providers'];
+    const used = new Set();
+    for (const rule of rules) {
+      assert.doesNotMatch(rule, /giveup_(direct|proxy)/, name);
+      if (!rule.startsWith('RULE-SET,')) continue;
+      const key = rule.split(',')[1];
+      used.add(key);
+      assert.equal(rule.endsWith(',no-resolve'), providers[key].behavior === 'ipcidr',
+        `${name}: ${rule}`);
+    }
+    assert.deepEqual(Object.keys(providers).sort(), [...used].sort(), name);
+    for (const retired of ['giveup_direct', 'giveup_proxy']) {
+      assert.equal(retired in providers, false, name);
+    }
+    assert.ok(rules.includes('GEOSITE,category-games-cn,' + direct), name);
+    const gaming = preset === 'default' || preset === 'full';
+    for (const prefix of ['GEOSITE,steam,', 'GEOSITE,category-games,',
+      'AND,((GEOSITE,category-ecommerce),(GEOSITE,cn)),']) {
+      assert.equal(rules.some(rule => rule.startsWith(prefix)), gaming, `${name}: ${prefix}`);
+    }
+    if (gaming) {
+      const store = ['steam', 'category-games', 'category-entertainment', 'gfw'];
+      const first = rules.find(rule => store.some(site => rule.startsWith(`GEOSITE,${site},`)));
+      assert.equal(first, 'GEOSITE,steam,' + GROUP.STEAM, name);
+    }
     const aiCn = config['proxy-groups'].find(group => group.name === GROUP.AI_CN);
     assert.ok(rules.includes(`RULE-SET,Project_Direct_Domain,${direct}`), name);
     if (preset === 'lite') {
