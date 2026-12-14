@@ -213,15 +213,16 @@ describe('preset/ai', () => {
     ]);
   });
 
-  it('builds only the fixed exit, Microsoft, and Apple groups', () => {
-    const config = aiMain(mockConfig(['🇭🇰 HK01']), 'windows');
-
-    assert.deepEqual(config['proxy-groups'].map(group => group.name), [
-      GROUP.STABLE,
-      GROUP.MICROSOFT,
-      GROUP.APPLE,
+  it('keeps fixed exit first and available to AI-CN with vendor groups', () => {
+    const groups = aiMain(mockConfig(['US01']), 'Profile')['proxy-groups'];
+    const names = groups.map(group => group.name);
+    assert.equal(names[0], GROUP.STABLE);
+    assert.deepEqual(groups.find(group => group.name === GROUP.AI_CN).proxies, [
+      'DIRECT', GROUP.STABLE,
     ]);
-    assert.ok(!config['proxy-groups'].some(group => group.name === GROUP.DIRECT));
+    assert.ok(names.includes(GROUP.MICROSOFT));
+    assert.ok(names.includes(GROUP.APPLE));
+    assert.ok(!names.includes(GROUP.DIRECT));
   });
 
   it('prefers US then HK nodes for the fixed exit', () => {

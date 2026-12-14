@@ -198,6 +198,42 @@ const STABLE = {
   },
 };
 
+describe('project routing priority', () => {
+  for (const [mode, features, direct, overseas] of [
+    ['normal', ALL_ON, GROUP.DIRECT, GROUP.AI],
+    ['disabled', ALL_OFF, GROUP.DIRECT, null],
+    ['stable', STABLE, 'DIRECT', GROUP.STABLE],
+  ]) {
+    it(`${mode}: applies project domains once before third-party lists`, () => {
+      const rules = buildRules(features);
+      const start = rules.indexOf(`RULE-SET,private_IP,${direct},no-resolve`);
+      assert.ok(start >= 0);
+      const expected = [`RULE-SET,Project_Direct_Domain,${direct}`];
+      if (overseas) expected.push('RULE-SET,Project_AI_CN_Domain,AI-CN');
+      assert.deepEqual(rules.filter(rule => rule.startsWith('RULE-SET,Project_')), expected);
+      const end = rules.indexOf(`RULE-SET,giveup_direct,${direct}`);
+      assert.ok(end > start);
+      assert.deepEqual(rules.slice(start + 1, end), expected);
+    });
+
+    it(`${mode}: preserves explicit overseas routes before domestic AI exceptions`, () => {
+      const rules = buildRules(features);
+      if (!overseas) {
+        assert.ok(!rules.some(rule => rule.includes('GEOSITE,category-ai-')));
+        return;
+      }
+      const start = rules.indexOf(`GEOSITE,openai,${overseas}`);
+      assert.deepEqual(rules.slice(start, start + 5), [
+        `GEOSITE,openai,${overseas}`,
+        `GEOSITE,google-gemini,${overseas}`,
+        'GEOSITE,category-ai-cn,AI-CN',
+        'AND,((GEOSITE,category-ai-!cn),(GEOSITE,cn)),AI-CN',
+        `GEOSITE,category-ai-!cn,${overseas}`,
+      ]);
+    });
+  }
+});
+
 const STABLE_PROXY_GROUPS = {
   regions: { core: [], extended: [], special: [] },
   proxyGroups: {
