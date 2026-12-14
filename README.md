@@ -188,13 +188,15 @@ Verge 会丢弃脚本对上表字段的写入并记录警告，保存过的 tun 
 
 `default` 与 `full` 额外生成 `🛑 Ad Block` 选择组，默认选中 `REJECT`，可切换为 `DIRECT`；`GEOSITE,category-ads-all` 指向它。`lite` 与 `ai` 不含该组。
 
-`ai` 预设只生成三个 `select` 组：
+`ai` 预设只生成五个 `select` 组：
 
 | 组 | 内容 | 用途 |
 |---|---|---|
 | `🔒 Fixed Exit` | 全部原始节点，按 US、SG、JP、TW、其余排列 | `MATCH` 与 AI 规则；用户在此选定唯一出口 |
-| `Ⓜ️ Microsoft Services` | `DIRECT` + 全部原始节点 | 默认直连，可手动切换 |
-| `🍎 Apple Services` | `DIRECT` + 全部原始节点 | 默认直连，可手动切换 |
+| `🇨🇳 AI-CN` | `DIRECT` + `Fixed Exit` + 全部原始节点 | 默认直连，可手动切换 |
+| `🚀 GitHub` | `Fixed Exit` + `DIRECT` + 全部原始节点 | 默认跟随固定出口，可单独切换 |
+| `Ⓜ️ Microsoft Services` | `DIRECT` + `Fixed Exit` + 全部原始节点 | 默认直连，可手动切换 |
+| `🍎 Apple Services` | `DIRECT` + `Fixed Exit` + 全部原始节点 | 默认直连，可手动切换 |
 
 `ai` 不生成 `♻️ Auto Select`、`🚀 Manual Select`、地区 `url-test` 组、`🐟 Final` 和 `🎯 Direct`，因此不存在自动测速导致的出口 IP 跳变。没有真实节点时，`🔒 Fixed Exit` 退化为 `['DIRECT']`。`ai` 默认同时开启 TUN 与 IPv6。
 
@@ -218,7 +220,7 @@ Verge 会丢弃脚本对上表字段的写入并记录警告，保存过的 tun 
 
 YouTube 的 QUIC 被拒绝后会回退到 TCP/TLS，在 UDP 缺失或被限速的机场上更稳定。
 
-`ai` 的规则顺序为：基础规则、AI 规则、Apple/Microsoft、P2P 直连、国内直连、`MATCH`。AI 规则排在 Apple/Microsoft 之前，避免 AI 域名被后两者截获。
+`ai` 的规则顺序为：基础规则、AI 规则、GitHub、Apple/Microsoft、P2P 直连、国内直连、`MATCH`。GitHub 在 Microsoft 之前匹配，避免 GitHub 流量跟随 Microsoft 默认直连。
 
 ## 配置与日志
 

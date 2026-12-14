@@ -405,6 +405,9 @@ describe('buildProxyGroups stable egress', () => {
     }, ['DIRECT'], STABLE_FEATURES);
 
     assert.deepEqual(groups.find(group => group.name === GROUP.STABLE).proxies, ['DIRECT']);
+    assert.deepEqual(groups.find(group => group.name === GROUP.GITHUB).proxies, [
+      GROUP.STABLE, 'DIRECT',
+    ]);
     assert.deepEqual(groups.find(group => group.name === GROUP.AI_CN).proxies, [
       'DIRECT', GROUP.STABLE,
     ]);

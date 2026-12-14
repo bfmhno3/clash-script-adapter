@@ -131,6 +131,7 @@ function buildStableRules(platform, features) {
     'GEOSITE,apple-intelligence,' + GROUP.STABLE,
     'DOMAIN-SUFFIX,openai.azure.com,' + GROUP.STABLE,
     'DOMAIN-SUFFIX,cognitiveservices.azure.com,' + GROUP.STABLE,
+    'GEOSITE,github,' + GROUP.GITHUB,
     'GEOSITE,apple,' + GROUP.APPLE,
     'GEOSITE,microsoft,' + GROUP.MICROSOFT,
     ...(features.rules.p2pDirect ? buildP2pRules(platform) : []),

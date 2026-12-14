@@ -234,6 +234,16 @@ describe('preset/ai', () => {
     assert.ok(!stable.proxies.includes(GROUP.MANUAL));
   });
 
+  it('routes GitHub before Microsoft and defaults it to Fixed Exit', () => {
+    const config = aiMain(mockConfig(['US01']), 'Profile');
+    const github = config.rules.indexOf('GEOSITE,github,' + GROUP.GITHUB);
+    const microsoft = config.rules.indexOf('GEOSITE,microsoft,' + GROUP.MICROSOFT);
+    assert.ok(github >= 0 && github < microsoft);
+    assert.deepEqual(config['proxy-groups'].find(group => group.name === GROUP.GITHUB).proxies, [
+      GROUP.STABLE, 'DIRECT', 'US01',
+    ]);
+  });
+
   it('defaults Apple and Microsoft to DIRECT then Fixed Exit with node overrides', () => {
     const config = aiMain(mockConfig(['🇭🇰 HK01', '🇺🇸 US01']), 'windows');
     const expected = ['DIRECT', GROUP.STABLE, '🇺🇸 US01', '🇭🇰 HK01'];

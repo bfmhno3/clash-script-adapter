@@ -209,6 +209,11 @@ function buildStableProxyGroups(regions, safeProxies, logger = null) {
     },
     { name: GROUP.AI_CN, type: 'select', proxies: vendorProxies },
     {
+      name: GROUP.GITHUB,
+      type: 'select',
+      proxies: [GROUP.STABLE, 'DIRECT', ...exitProxies],
+    },
+    {
       name: GROUP.MICROSOFT,
       type: 'select',
       proxies: [...vendorProxies],
