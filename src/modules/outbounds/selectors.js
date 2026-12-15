@@ -142,6 +142,11 @@ export const MICROSOFT = {
   fixed: fixedDirectFirst,
 };
 
+export const NVIDIA = {
+  name: GROUP.NVIDIA,
+  balanced: autoWithDirectLast,
+};
+
 export const BAHAMUT = {
   name: GROUP.BAHAMUT,
   balanced: ctx => (
