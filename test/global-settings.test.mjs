@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-import { buildGlobalSettings, buildRuleProviders } from '../src/modules/global-settings.js';
+import { buildGlobalSettings } from '../src/modules/global-settings.js';
 import { GROUP } from '../src/modules/outbounds/names.js';
 import { main as fullMain } from '../src/presets/full.js';
 
@@ -72,7 +72,7 @@ describe('buildGlobalSettings', () => {
   });
 });
 
-describe('buildRuleProviders', () => {
+describe('preset rule providers', () => {
   it('keeps project lists disjoint and in domain text format', () => {
     const seen = new Set();
     for (const [file, required] of [
@@ -90,78 +90,6 @@ describe('buildRuleProviders', () => {
       }
       for (const domain of required) assert.ok(domains.includes(domain), domain);
     }
-  });
-
-  it('loads project domain lists over HTTP without inline payloads', () => {
-    const providers = buildRuleProviders();
-    for (const [name, file] of [
-      ['Project_Direct_Domain', 'direct.list'],
-      ['Project_AI_CN_Domain', 'ai-cn.list'],
-    ]) {
-      assert.deepEqual(providers[name], {
-        type: 'http', behavior: 'domain', format: 'text', interval: 28800,
-        path: `./rulesets/${name}.list`,
-        url: `https://testingcf.jsdelivr.net/gh/bfmhno3/clash-script-adapter@main/rules/${file}`,
-      });
-    }
-  });
-
-  it('returns only providers referenced by RULE-SET rules', () => {
-    const providers = buildRuleProviders('./custom', ['RULE-SET,Project_AI_CN_Domain,DIRECT']);
-    assert.deepEqual(Object.keys(providers), ['Project_AI_CN_Domain']);
-    assert.equal(providers.Project_AI_CN_Domain.path, './custom/Project_AI_CN_Domain.list');
-    assert.deepEqual(buildRuleProviders(undefined, []), {});
-  });
-
-  it('each provider has required fields', () => {
-    const providers = buildRuleProviders();
-    for (const [name, provider] of Object.entries(providers)) {
-      assert.ok(provider.type, `${name}: type`);
-      assert.ok(provider.behavior, `${name}: behavior`);
-      assert.ok(provider.format, `${name}: format`);
-      assert.ok(provider.url, `${name}: url`);
-      assert.ok(provider.path, `${name}: path`);
-      assert.equal(provider.interval, 28800, `${name}: interval`);
-    }
-  });
-
-  it('provider URLs avoid gh-proxy rate limiting', () => {
-    const providers = buildRuleProviders();
-    for (const [name, provider] of Object.entries(providers)) {
-      assert.ok(
-        !provider.url.startsWith('https://gh-proxy.com/'),
-        `${name}: URL should not use gh-proxy, got ${provider.url}`
-      );
-    }
-  });
-
-  it('mrs providers explicitly declare mrs format', () => {
-    const providers = buildRuleProviders();
-    for (const [name, provider] of Object.entries(providers)) {
-      if (provider.path.endsWith('.mrs')) {
-        assert.equal(provider.format, 'mrs', `${name}: format`);
-      }
-    }
-  });
-
-  it('list providers explicitly declare text format', () => {
-    const providers = buildRuleProviders();
-    for (const [name, provider] of Object.entries(providers)) {
-      if (provider.path.endsWith('.list')) {
-        assert.equal(provider.format, 'text', `${name}: format`);
-      }
-    }
-  });
-
-  it('omits retired Giveup sources even when explicitly requested', () => {
-    const retired = ['giveup_direct', 'giveup_proxy'];
-    const providers = buildRuleProviders();
-    for (const name of retired) assert.equal(name in providers, false, name);
-    for (const provider of Object.values(providers)) {
-      assert.doesNotMatch(provider.url, /Giveupmoon/i);
-    }
-    const rules = retired.map(name => `RULE-SET,${name},DIRECT`);
-    assert.deepEqual(buildRuleProviders(undefined, rules), {});
   });
 
   it('full preset only includes providers referenced by RULE-SET rules', () => {

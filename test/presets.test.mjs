@@ -6,6 +6,7 @@ import { main as defaultMain } from '../src/presets/default.js';
 import { main as liteMain } from '../src/presets/lite.js';
 import { main as aiMain } from '../src/presets/ai.js';
 import { GROUP } from '../src/modules/outbounds/names.js';
+import { collectConfigProblems } from './helpers/config-integrity.mjs';
 
 function mockProxy(name) {
   return {
@@ -335,7 +336,7 @@ describe('all presets', () => {
       [liteMain, [GROUP.MANUAL, GROUP.YOUTUBE], core],
       [defaultMain, common, [...core, GROUP.SG, GROUP.TW, GROUP.KR]],
       [fullMain, common, [GROUP.AUTO, GROUP.JP]],
-      [aiMain, [GROUP.STABLE, GROUP.AI_CN, GROUP.GITHUB, GROUP.MICROSOFT, GROUP.APPLE], []],
+      [aiMain, [GROUP.STABLE, GROUP.AI_CN, GROUP.GITHUB, GROUP.APPLE, GROUP.MICROSOFT], []],
     ]) {
       const groups = main(mockConfig(['JP01']), 'Profile')['proxy-groups'];
       const names = groups.map(group => group.name);
@@ -354,6 +355,13 @@ describe('all presets', () => {
         assert.deepEqual(names.slice(split - 3, split),
           [GROUP.CATCH_ALL, GROUP.NON_STD, GROUP.DIRECT]);
       }
+    }
+  });
+  it('renames proxies that collide with group names', () => {
+    for (const main of [fullMain, defaultMain, liteMain, aiMain]) {
+      const config = main(mockConfig([GROUP.JP, 'US01']), 'Profile');
+      assert.deepEqual(config.proxies.map(p => p.name), ['Japan (node)', 'US01']);
+      assert.deepEqual(collectConfigProblems(config), []);
     }
   });
   it('generates lean DNS by default', () => {

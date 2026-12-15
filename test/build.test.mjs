@@ -26,28 +26,34 @@ function readDist(name) {
   return fs.readFileSync(path.join(root, 'dist', `${name}.min.js`), 'utf8');
 }
 
+// Service modules build their rules as 'GEOSITE,' + name, so a service is
+// bundled exactly when its quoted name literal is.
+function hasGeosite(source, name) {
+  return source.includes(`"${name}"`) || source.includes(`'${name}'`);
+}
+
 test('preset builds remove disabled feature branches', () => {
   const lite = readDist('lite');
   const defaultBuild = readDist('default');
   const full = readDist('full');
   const ai = readDist('ai');
 
-  assert.equal(lite.includes('GEOSITE,openai'), false, 'lite: AI rules');
-  assert.equal(lite.includes('GEOSITE,steam,'), false, 'lite: Steam rules');
-  assert.equal(lite.includes('GEOSITE,category-games,'), false, 'lite: gaming rules');
+  assert.equal(hasGeosite(lite, 'openai'), false, 'lite: AI rules');
+  assert.equal(hasGeosite(lite, 'steam'), false, 'lite: Steam rules');
+  assert.equal(hasGeosite(lite, 'category-games'), false, 'lite: gaming rules');
   assert.equal(lite.includes('time.cloudflare.com'), false, 'lite: NTP');
-  assert.equal(lite.includes('GEOSITE,netflix'), true, 'lite: streaming stays');
+  assert.equal(hasGeosite(lite, 'netflix'), true, 'lite: streaming stays');
 
-  assert.equal(defaultBuild.includes('GEOSITE,openai'), true, 'default: AI stays');
-  assert.equal(defaultBuild.includes('GEOSITE,paypal'), false, 'default: special rules');
+  assert.equal(hasGeosite(defaultBuild, 'openai'), true, 'default: AI stays');
+  assert.equal(hasGeosite(defaultBuild, 'paypal'), false, 'default: special rules');
   assert.equal(defaultBuild.includes('time.cloudflare.com'), true, 'default: NTP stays');
 
-  assert.equal(full.includes('GEOSITE,paypal'), true, 'full: special rules stay');
-  assert.equal(full.includes('GEOSITE,apple-intelligence'), false, 'full: stable rules');
+  assert.equal(hasGeosite(full, 'paypal'), true, 'full: special rules stay');
+  assert.equal(hasGeosite(full, 'apple-intelligence'), false, 'full: stable rules');
 
-  assert.equal(ai.includes('GEOSITE,apple-intelligence'), true, 'ai: stable AI rule stays');
-  assert.equal(ai.includes('GEOSITE,netflix'), false, 'ai: streaming rules');
-  assert.equal(ai.includes('GEOSITE,steam'), false, 'ai: gaming rules');
+  assert.equal(hasGeosite(ai, 'apple-intelligence'), true, 'ai: stable AI rule stays');
+  assert.equal(hasGeosite(ai, 'netflix'), false, 'ai: streaming rules');
+  assert.equal(hasGeosite(ai, 'steam'), false, 'ai: gaming rules');
 });
 
 test('build emits every preset for the generic and each platform target', () => {
@@ -133,7 +139,9 @@ test('built bundles generate sound, platform-correct configs in a vm', () => {
       const overseas = preset === 'ai' ? GROUP.STABLE : GROUP.AI;
       assert.ok(rules.includes(`RULE-SET,Project_AI_CN_Domain,${GROUP.AI_CN}`), name);
       const choices = config['proxy-groups'].find(group => group.name === overseas).proxies;
-      assert.deepEqual(aiCn, {
+      const { icon, ...aiCnGroup } = aiCn;
+      assert.ok(icon, `${name}: icon`);
+      assert.deepEqual(aiCnGroup, {
         name: GROUP.AI_CN, type: 'select', proxies: ['DIRECT', overseas, ...choices],
       }, name);
       assert.ok(rules.includes(`GEOSITE,category-ai-cn,${GROUP.AI_CN}`), name);

@@ -2,63 +2,67 @@
  * AI 方案入口（国内直连 + 固定单节点出口，含 TUN + Sniffer）
  * 构建产物：ai.min.js
  */
-import { DNS_STRICT, LOGGING_ENABLED, features } from '../features/ai.js';
-import { getTargetPlatform } from '../modules/platform.js';
-import { cleanProxies } from '../modules/proxy-cleaner.js';
-import { getRegionProxies } from '../modules/regions.js';
-import { buildProxyGroups } from '../modules/proxy-groups.js';
-import { buildRules } from '../modules/rules.js';
-import { buildDnsConfig, buildStrictDnsConfig } from '../modules/dns.js';
-import { buildGlobalSettings, buildRuleProviders } from '../modules/global-settings.js';
-import { applyNetworkFeatures } from '../modules/network.js';
+import { LOGGING_ENABLED, features } from '../features/ai.js';
 import { createLogger } from '../modules/logger.js';
+import { fixedOutbounds } from '../modules/outbounds/fixed.js';
+import { generateConfig } from '../modules/pipeline.js';
+import { privateNetwork } from '../modules/services/private-network.js';
+import { tailscale } from '../modules/services/tailscale.js';
+import { zerotier } from '../modules/services/zerotier.js';
+import { projectDirect } from '../modules/services/project-direct.js';
+import { gamesCn } from '../modules/services/games-cn.js';
+import { steamCdn } from '../modules/services/steam-cdn.js';
+import { gameDownloads } from '../modules/services/game-downloads.js';
+import { publicTrackers } from '../modules/services/public-trackers.js';
+import { openai } from '../modules/services/openai.js';
+import { gemini } from '../modules/services/gemini.js';
+import { aiCn } from '../modules/services/ai-cn.js';
+import { aiGlobal } from '../modules/services/ai-global.js';
+import { appleIntelligence } from '../modules/services/apple-intelligence.js';
+import { azureOpenai } from '../modules/services/azure-openai.js';
+import { github } from '../modules/services/github.js';
+import { customDirect } from '../modules/services/custom-direct.js';
+import { customProxy } from '../modules/services/custom-proxy.js';
+import { googleCn } from '../modules/services/google-cn.js';
+import { apple } from '../modules/services/apple.js';
+import { microsoft } from '../modules/services/microsoft.js';
+import { china } from '../modules/services/china.js';
+import { match } from '../modules/services/match.js';
+
+const PROFILE = {
+  name: 'ai',
+  outbounds: fixedOutbounds,
+  services: [
+    privateNetwork,
+    tailscale,
+    zerotier,
+    projectDirect,
+    gamesCn,
+    steamCdn,
+    gameDownloads,
+    publicTrackers,
+    openai,
+    gemini,
+    aiCn,
+    aiGlobal,
+    appleIntelligence,
+    azureOpenai,
+    github,
+    customDirect,
+    customProxy,
+    googleCn,
+    apple,
+    microsoft,
+    china,
+    match,
+  ],
+};
 
 function main(config, profilename, rulesetPath) {
   const logger = LOGGING_ENABLED ?
     createLogger('preset.ai', features.logging) :
     null;
-  const platform = getTargetPlatform(logger);
-  const proxies = cleanProxies(config.proxies, logger);
-  const proxyNames = proxies.map(proxy => proxy.name);
-  if (Array.isArray(config.proxies)) {
-    config.proxies = proxies;
-  }
-  const safeProxies = proxyNames.length > 0 ? proxyNames : ['DIRECT'];
-  const regions = getRegionProxies(safeProxies, logger);
-
-  if (logger && proxyNames.length === 0) {
-    logger.warn('empty-proxies-fallback', { platform, proxyCount: proxyNames.length });
-  }
-
-  const rules = buildRules(features, platform, logger);
-
-  Object.assign(config, buildGlobalSettings(platform, logger));
-  config.dns = DNS_STRICT ?
-    buildStrictDnsConfig(logger) :
-    buildDnsConfig(logger);
-  config['rule-providers'] = buildRuleProviders(rulesetPath, rules, logger);
-  config['proxy-groups'] = buildProxyGroups(regions, safeProxies, features, logger);
-  config.rules = rules;
-  applyNetworkFeatures(config, features, platform, logger);
-
-  if (logger) {
-    logger.info('config-generated', {
-      groupCount: config['proxy-groups'].length,
-      platform,
-      proxyCount: proxyNames.length,
-      ntp: features.ntp,
-      ruleCount: config.rules.length,
-      sniffer: features.sniffer,
-      stableEgress: true,
-      tun: features.tun,
-    });
-    logger.debug('feature-summary', {
-      dnsStrict: features.dns.strict,
-      stableEgress: features.proxyGroups.stableEgress,
-    });
-  }
-
-  return config;
+  return generateConfig(config, rulesetPath, PROFILE, features, logger);
 }
 
-export { main };
+export { PROFILE, main };

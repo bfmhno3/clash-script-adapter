@@ -40,19 +40,6 @@ function collectFeatureReplacements(features) {
 
   walk(features, 'features');
 
-  // These switches only exist in the ai preset. Treat an absent switch as false
-  // so the stable-egress branch is folded out of the other three builds.
-  for (const optionalPath of ['features.rules.stableEgress', 'features.proxyGroups.stableEgress']) {
-    const value = optionalPath
-      .split('.')
-      .slice(1)
-      .reduce((current, key) => (current ? current[key] : undefined), features);
-
-    if (value === undefined) {
-      replacements.push([optionalPath, 'false']);
-    }
-  }
-
   replacements.sort((a, b) => b[0].length - a[0].length);
 
   return replacements.map(([featurePath, literal]) => [

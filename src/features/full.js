@@ -26,29 +26,11 @@ export const features = {
     special: ['other', 'home', 'low'],  // 其他地区、家宽、低倍率
   },
 
-  // 代理组选择：全部开启
-  proxyGroups: {
-    basic: true,
-    regional: true,
-    streaming: true,
-    ai: true,
-    social: true,
-    gaming: true,
-    special: true,    // Includes Talkatone, OneDrive, PayPal, and PT sites
-    pruneEmptyRegions: true,
-    adBlock: true,  // REJECT/DIRECT selector for ad domains
+  outbounds: {
+    pruneEmptyRegions: true,  // Drop regional groups that have no real node
   },
 
-  // 规则选择：全部开启
-  rules: {
-    basic: true,
-    streaming: true,
-    ai: true,
-    social: true,
-    gaming: true,
-    special: true,
-    p2pDirect: true,  // Tailscale/ZeroTier daemon and port rules go DIRECT
-    adBlock: true,  // category-ads-all routed to the Ad Block selector
+  routing: {
     youtubeQuicBlock: true,  // Reject YouTube QUIC so it falls back to TCP
   },
 };

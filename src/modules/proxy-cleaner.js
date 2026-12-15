@@ -153,3 +153,30 @@ export function cleanProxies(proxies, logger = null) {
 
   return result;
 }
+
+/**
+ * Rename proxies whose names equal a reserved group name. Mihomo rejects
+ * configs where a group and a proxy share a name.
+ */
+export function renameGroupCollisions(proxies, reservedNames, logger = null) {
+  let renamedCount = 0;
+  for (const proxy of proxies) {
+    if (reservedNames.indexOf(proxy.name) === -1) continue;
+
+    let candidate = proxy.name;
+    do {
+      candidate += ' (node)';
+    } while (
+      reservedNames.indexOf(candidate) !== -1 ||
+      proxies.some(other => other !== proxy && other.name === candidate)
+    );
+    proxy.name = candidate;
+    renamedCount++;
+  }
+
+  if (logger && renamedCount > 0) {
+    logger.info('proxies-renamed', { renamedCount });
+  }
+
+  return proxies;
+}

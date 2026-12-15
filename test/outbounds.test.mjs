@@ -1,8 +1,18 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { buildProxyGroups } from '../src/modules/proxy-groups.js';
-import { GROUP } from '../src/modules/outbounds/names.js';
+import { features as aiFeatures } from '../src/features/ai.js';
+import { features as defaultFeatures } from '../src/features/default.js';
+import { features as fullFeatures } from '../src/features/full.js';
+import { features as liteFeatures } from '../src/features/lite.js';
+import { GROUP, GROUP_ICON, groupIcon } from '../src/modules/outbounds/names.js';
+import { PROFILE as AI } from '../src/presets/ai.js';
+import { PROFILE as DEFAULT } from '../src/presets/default.js';
+import { PROFILE as FULL } from '../src/presets/full.js';
+import { PROFILE as LITE } from '../src/presets/lite.js';
+import { MINIMAL, renderProfile, withoutServices } from './helpers/profile.mjs';
+
+const ICON_URL = /^https:\/\/testingcf\.jsdelivr\.net\/gh\/Koolson\/Qure@master\/IconSet\/Color\/[A-Za-z0-9_+]+\.png$/;
 
 describe('GROUP constants', () => {
   it('contains all expected group names', () => {
@@ -20,6 +30,12 @@ describe('GROUP constants', () => {
     }
   });
 
+  it('has an icon for every group', () => {
+    for (const key of Object.keys(GROUP)) {
+      assert.ok(GROUP_ICON[key], `GROUP_ICON.${key}`);
+    }
+  });
+
   it('uses English-only display names', () => {
     for (const value of Object.values(GROUP)) {
       assert.equal(/[\u4e00-\u9fff]/.test(value), false, `${value} contains Chinese text`);
@@ -27,37 +43,8 @@ describe('GROUP constants', () => {
   });
 });
 
-const ALL_FEATURES_ON = {
-  regions: {
-    core: ['hk', 'us', 'jp', 'sg', 'tw', 'kr'],
-    extended: ['ca', 'gb', 'fr', 'de', 'nl', 'tr', 'ru'],
-    special: ['other', 'home', 'low'],
-  },
-  proxyGroups: {
-    basic: true, regional: true, streaming: true, ai: true,
-    social: true, gaming: true, special: true,
-  },
-};
-
-const PRUNE_EMPTY_REGION_FEATURES = {
-  ...ALL_FEATURES_ON,
-  proxyGroups: {
-    ...ALL_FEATURES_ON.proxyGroups,
-    pruneEmptyRegions: true,
-  },
-};
-
-const ALL_FEATURES_OFF = {
-  regions: {
-    core: ['hk', 'us', 'jp'],
-    extended: [],
-    special: [],
-  },
-  proxyGroups: {
-    basic: true, regional: true, streaming: false, ai: false,
-    social: false, gaming: false, special: false,
-  },
-};
+const ALL_FEATURES_ON = {...fullFeatures, outbounds: {pruneEmptyRegions: false}};
+const PRUNE_EMPTY_REGION_FEATURES = {...fullFeatures, outbounds: {pruneEmptyRegions: true}};
 
 const REGIONS_MAP = {
   hk: ['HK01', 'HK02'],
@@ -78,9 +65,22 @@ const REGIONS_MAP = {
   low: ['LOW01'],
 };
 
-describe('buildProxyGroups', () => {
+// Positional adapter: (regions, safeProxies, scenario) -> groups.
+const SCENARIOS = {
+  on: [FULL, ALL_FEATURES_ON],
+  prune: [FULL, PRUNE_EMPTY_REGION_FEATURES],
+  off: [MINIMAL, liteFeatures],
+  lite: [LITE, liteFeatures],
+  stable: [AI, aiFeatures],
+};
+function buildProxyGroups(regions, safe, scenario) {
+  const [profile, features] = SCENARIOS[scenario];
+  return renderProfile(profile, features, {proxies: safe, regions}).groups;
+}
+
+describe('buildOutbounds', () => {
   it('always contains AUTO, DIRECT, MANUAL, CATCH_ALL, NON_STD', () => {
-    const groups = buildProxyGroups(REGIONS_MAP, ['proxy1'], ALL_FEATURES_OFF);
+    const groups = buildProxyGroups(REGIONS_MAP, ['proxy1'], 'off');
     const names = groups.map(g => g.name);
     assert.ok(names.includes(GROUP.AUTO));
     assert.ok(names.includes(GROUP.DIRECT));
@@ -90,13 +90,13 @@ describe('buildProxyGroups', () => {
   });
 
   it('generates more groups with all features on than off', () => {
-    const onGroups = buildProxyGroups(REGIONS_MAP, ['proxy1'], ALL_FEATURES_ON);
-    const offGroups = buildProxyGroups(REGIONS_MAP, ['proxy1'], ALL_FEATURES_OFF);
+    const onGroups = buildProxyGroups(REGIONS_MAP, ['proxy1'], 'on');
+    const offGroups = buildProxyGroups(REGIONS_MAP, ['proxy1'], 'off');
     assert.ok(onGroups.length > offGroups.length);
   });
 
   it('does not duplicate references within any group proxy list', () => {
-    const groups = buildProxyGroups(REGIONS_MAP, ['proxy1'], ALL_FEATURES_ON);
+    const groups = buildProxyGroups(REGIONS_MAP, ['proxy1'], 'on');
 
     for (const group of groups) {
       const duplicateRefs = group.proxies.filter(
@@ -107,8 +107,8 @@ describe('buildProxyGroups', () => {
   });
 
   it('streaming toggle controls Netflix/Disney/YouTube groups', () => {
-    const on = buildProxyGroups(REGIONS_MAP, ['proxy1'], ALL_FEATURES_ON);
-    const off = buildProxyGroups(REGIONS_MAP, ['proxy1'], ALL_FEATURES_OFF);
+    const on = buildProxyGroups(REGIONS_MAP, ['proxy1'], 'on');
+    const off = buildProxyGroups(REGIONS_MAP, ['proxy1'], 'off');
     const onNames = on.map(g => g.name);
     const offNames = off.map(g => g.name);
     assert.ok(onNames.includes(GROUP.NETFLIX));
@@ -120,8 +120,8 @@ describe('buildProxyGroups', () => {
   });
 
   it('ai toggle controls the unified AI Services selector', () => {
-    const on = buildProxyGroups(REGIONS_MAP, ['proxy1'], ALL_FEATURES_ON);
-    const off = buildProxyGroups(REGIONS_MAP, ['proxy1'], ALL_FEATURES_OFF);
+    const on = buildProxyGroups(REGIONS_MAP, ['proxy1'], 'on');
+    const off = buildProxyGroups(REGIONS_MAP, ['proxy1'], 'off');
     const onNames = on.map(g => g.name);
     const offNames = off.map(g => g.name);
     assert.ok(onNames.includes(GROUP.AI));
@@ -129,7 +129,9 @@ describe('buildProxyGroups', () => {
     const ai = on.find(g => g.name === GROUP.AI);
     assert.ok(!offNames.includes(GROUP.AI_CN));
     assert.ok(!ai.proxies.includes(GROUP.AI_CN));
-    assert.deepEqual(on[onNames.indexOf(GROUP.AI) + 1], {
+    const {icon, ...aiCn} = on[onNames.indexOf(GROUP.AI) + 1];
+    assert.equal(icon, groupIcon(GROUP.AI_CN));
+    assert.deepEqual(aiCn, {
       name: GROUP.AI_CN, type: 'select', proxies: ['DIRECT', GROUP.AI, ...ai.proxies],
     });
     assert.equal(ai.type, 'select');
@@ -147,7 +149,7 @@ describe('buildProxyGroups', () => {
   });
 
   it('TikTok follows the AI region preference', () => {
-    const groups = buildProxyGroups(REGIONS_MAP, ['proxy1'], ALL_FEATURES_ON);
+    const groups = buildProxyGroups(REGIONS_MAP, ['proxy1'], 'on');
     const tiktok = groups.find(g => g.name === GROUP.TIKTOK);
 
     assert.deepEqual(tiktok.proxies.slice(0, 6), [
@@ -168,7 +170,7 @@ describe('buildProxyGroups', () => {
       tw: [],
       jp: ['JP01'],
       hk: ['HK01'],
-    }, ['HK01', 'JP01'], ALL_FEATURES_ON);
+    }, ['HK01', 'JP01'], 'on');
     const ai = groups.find(g => g.name === GROUP.AI);
 
     assert.deepEqual(ai.proxies.slice(0, 4), [
@@ -182,7 +184,7 @@ describe('buildProxyGroups', () => {
   });
 
   it('YouTube defaults to global testing and offers real regions', () => {
-    const groups = buildProxyGroups(REGIONS_MAP, ['proxy1'], ALL_FEATURES_ON);
+    const groups = buildProxyGroups(REGIONS_MAP, ['proxy1'], 'on');
     const youtube = groups.find(g => g.name === GROUP.YOUTUBE);
 
     assert.deepEqual(youtube.proxies.slice(0, 2), [GROUP.AUTO, GROUP.MANUAL]);
@@ -196,7 +198,7 @@ describe('buildProxyGroups', () => {
       hk: ['DIRECT'],
       jp: ['JP01'],
       sg: ['SG01'],
-    }, ['JP01', 'SG01'], ALL_FEATURES_ON);
+    }, ['JP01', 'SG01'], 'on');
     const youtube = groups.find(g => g.name === GROUP.YOUTUBE);
 
     assert.deepEqual(youtube.proxies.slice(0, 2), [GROUP.AUTO, GROUP.MANUAL]);
@@ -206,8 +208,8 @@ describe('buildProxyGroups', () => {
   });
 
   it('social toggle controls IM/Social/TikTok groups', () => {
-    const on = buildProxyGroups(REGIONS_MAP, ['proxy1'], ALL_FEATURES_ON);
-    const off = buildProxyGroups(REGIONS_MAP, ['proxy1'], ALL_FEATURES_OFF);
+    const on = buildProxyGroups(REGIONS_MAP, ['proxy1'], 'on');
+    const off = buildProxyGroups(REGIONS_MAP, ['proxy1'], 'off');
     const onNames = on.map(g => g.name);
     const offNames = off.map(g => g.name);
     assert.ok(onNames.includes(GROUP.IM));
@@ -219,8 +221,8 @@ describe('buildProxyGroups', () => {
   });
 
   it('gaming toggle controls Gaming/Steam groups', () => {
-    const on = buildProxyGroups(REGIONS_MAP, ['proxy1'], ALL_FEATURES_ON);
-    const off = buildProxyGroups(REGIONS_MAP, ['proxy1'], ALL_FEATURES_OFF);
+    const on = buildProxyGroups(REGIONS_MAP, ['proxy1'], 'on');
+    const off = buildProxyGroups(REGIONS_MAP, ['proxy1'], 'off');
     const onNames = on.map(g => g.name);
     const offNames = off.map(g => g.name);
     assert.ok(onNames.includes(GROUP.GAMING));
@@ -230,8 +232,8 @@ describe('buildProxyGroups', () => {
   });
 
   it('special toggle controls Talkatone/OneDrive/PayPal/PT groups', () => {
-    const on = buildProxyGroups(REGIONS_MAP, ['proxy1'], ALL_FEATURES_ON);
-    const off = buildProxyGroups(REGIONS_MAP, ['proxy1'], ALL_FEATURES_OFF);
+    const on = buildProxyGroups(REGIONS_MAP, ['proxy1'], 'on');
+    const off = buildProxyGroups(REGIONS_MAP, ['proxy1'], 'off');
     const onNames = on.map(g => g.name);
     const offNames = off.map(g => g.name);
     assert.ok(onNames.includes(GROUP.TALKATONE));
@@ -245,7 +247,7 @@ describe('buildProxyGroups', () => {
   });
 
   it('region group proxies come from regionsMap', () => {
-    const groups = buildProxyGroups(REGIONS_MAP, ['proxy1'], ALL_FEATURES_ON);
+    const groups = buildProxyGroups(REGIONS_MAP, ['proxy1'], 'on');
     const hkGroup = groups.find(g => g.name === GROUP.HK);
     assert.deepEqual(hkGroup.proxies, ['HK01', 'HK02']);
   });
@@ -259,7 +261,7 @@ describe('buildProxyGroups', () => {
       sg: [],
       tw: ['TW01'],
       ca: ['DIRECT'],
-    }, ['HK01', 'US01', 'TW01'], PRUNE_EMPTY_REGION_FEATURES);
+    }, ['HK01', 'US01', 'TW01'], 'prune');
     const names = groups.map(g => g.name);
 
     assert.ok(names.includes(GROUP.AUTO));
@@ -282,13 +284,13 @@ describe('buildProxyGroups', () => {
   });
 
   it('CATCH_ALL always exists', () => {
-    const groups = buildProxyGroups(REGIONS_MAP, ['proxy1'], ALL_FEATURES_OFF);
+    const groups = buildProxyGroups(REGIONS_MAP, ['proxy1'], 'off');
     const catchAll = groups.find(g => g.name === GROUP.CATCH_ALL);
     assert.ok(catchAll);
   });
 
   it('CATCH_ALL prefers proxy choices before DIRECT', () => {
-    const groups = buildProxyGroups(REGIONS_MAP, ['proxy1'], ALL_FEATURES_OFF);
+    const groups = buildProxyGroups(REGIONS_MAP, ['proxy1'], 'off');
     const catchAll = groups.find(g => g.name === GROUP.CATCH_ALL);
 
     assert.equal(catchAll.proxies[0], GROUP.AUTO);
@@ -297,14 +299,14 @@ describe('buildProxyGroups', () => {
   });
 
   it('NON_STD contains DIRECT and CATCH_ALL', () => {
-    const groups = buildProxyGroups(REGIONS_MAP, ['proxy1'], ALL_FEATURES_OFF);
+    const groups = buildProxyGroups(REGIONS_MAP, ['proxy1'], 'off');
     const nonStd = groups.find(g => g.name === GROUP.NON_STD);
     assert.ok(nonStd.proxies.includes(GROUP.DIRECT));
     assert.ok(nonStd.proxies.includes(GROUP.CATCH_ALL));
   });
 
   it('falls back to DIRECT when safeProxies is empty', () => {
-    const groups = buildProxyGroups(REGIONS_MAP, ['DIRECT'], ALL_FEATURES_OFF);
+    const groups = buildProxyGroups(REGIONS_MAP, ['DIRECT'], 'off');
     assert.ok(groups.length > 0);
   });
 
@@ -312,32 +314,23 @@ describe('buildProxyGroups', () => {
     const groups = buildProxyGroups({
       ...REGIONS_MAP,
       jp: ['DIRECT'],
-    }, ['HK01'], ALL_FEATURES_ON);
+    }, ['HK01'], 'on');
     const jpGroup = groups.find(g => g.name === GROUP.JP);
 
     assert.deepEqual(jpGroup.proxies, ['DIRECT']);
   });
 });
 
-const STABLE_FEATURES = {
-  regions: {
-    core: [],
-    extended: [],
-    special: [],
-  },
-  proxyGroups: {
-    basic: true, regional: false, streaming: false, ai: false,
-    social: false, gaming: false, special: false, stableEgress: true,
-  },
-};
 
-describe('buildProxyGroups stable egress', () => {
+describe('fixed outbounds', () => {
   it('puts fixed exit first and offers it to AI-CN alongside vendor groups', () => {
-    const groups = buildProxyGroups(REGIONS_MAP, ['US01', 'HK01', 'HK02'], STABLE_FEATURES);
+    const groups = buildProxyGroups(REGIONS_MAP, ['US01', 'HK01', 'HK02'], 'stable');
 
     assert.equal(groups[0].name, GROUP.STABLE);
     assert.ok(!groups[0].proxies.includes(GROUP.AI_CN));
-    assert.deepEqual(groups[1], {
+    const {icon, ...aiCn} = groups[1];
+    assert.equal(icon, groupIcon(GROUP.AI_CN));
+    assert.deepEqual(aiCn, {
       name: GROUP.AI_CN, type: 'select', proxies: ['DIRECT', GROUP.STABLE, ...groups[0].proxies],
     });
     assert.ok(groups.some(group => group.name === GROUP.MICROSOFT));
@@ -345,7 +338,7 @@ describe('buildProxyGroups stable egress', () => {
   });
 
   it('emits no dedicated Direct selector', () => {
-    const groups = buildProxyGroups(REGIONS_MAP, ['US01'], STABLE_FEATURES);
+    const groups = buildProxyGroups(REGIONS_MAP, ['US01'], 'stable');
 
     assert.ok(!groups.some(group => group.name === GROUP.DIRECT));
     assert.ok(!groups.some(group => group.name === GROUP.AUTO));
@@ -353,7 +346,7 @@ describe('buildProxyGroups stable egress', () => {
   });
 
   it('keeps the fixed group as a plain selector without health checks', () => {
-    const groups = buildProxyGroups(REGIONS_MAP, ['US01'], STABLE_FEATURES);
+    const groups = buildProxyGroups(REGIONS_MAP, ['US01'], 'stable');
     const stable = groups.find(group => group.name === GROUP.STABLE);
 
     assert.equal(stable.type, 'select');
@@ -373,7 +366,7 @@ describe('buildProxyGroups stable egress', () => {
       sg: ['SG01'],
       tw: ['TW01'],
       other: ['OTHER01'],
-    }, ['OTHER01', 'HK01', 'JP01', 'SG01', 'TW01', 'US01'], STABLE_FEATURES);
+    }, ['OTHER01', 'HK01', 'JP01', 'SG01', 'TW01', 'US01'], 'stable');
     const stable = groups.find(group => group.name === GROUP.STABLE);
 
     assert.deepEqual(stable.proxies, ['US01', 'SG01', 'JP01', 'TW01', 'OTHER01', 'HK01']);
@@ -383,7 +376,7 @@ describe('buildProxyGroups stable egress', () => {
     const groups = buildProxyGroups({
       hk: ['HK01'],
       us: ['US01'],
-    }, ['US01', 'HK01'], STABLE_FEATURES);
+    }, ['US01', 'HK01'], 'stable');
     const expected = ['DIRECT', GROUP.STABLE, 'US01', 'HK01'];
 
     assert.deepEqual(groups.find(group => group.name === GROUP.APPLE).proxies, expected);
@@ -394,7 +387,7 @@ describe('buildProxyGroups stable egress', () => {
     const groups = buildProxyGroups({
       hk: ['DIRECT'],
       us: ['DIRECT'],
-    }, ['DIRECT'], STABLE_FEATURES);
+    }, ['DIRECT'], 'stable');
 
     assert.deepEqual(groups.find(group => group.name === GROUP.STABLE).proxies, ['DIRECT']);
     assert.deepEqual(groups.find(group => group.name === GROUP.GITHUB).proxies, [
@@ -414,13 +407,11 @@ describe('buildProxyGroups stable egress', () => {
   });
 });
 
-describe('buildProxyGroups with the lite region set', () => {
+describe('lite region set', () => {
   it('drops references to regional groups that are not generated', () => {
-    const regions = { hk: ['HK01'], us: ['US01'], jp: ['JP01'] };
-    const groups = buildProxyGroups(regions, [], {
-      regions: { core: ['hk', 'us', 'jp'], extended: [], special: [] },
-      proxyGroups: { basic: true, regional: true, streaming: true },
-    });
+    const groups = renderProfile(LITE, liteFeatures, {
+      proxies: [], regions: { hk: ['HK01'], us: ['US01'], jp: ['JP01'] },
+    }).groups;
 
     for (const group of groups) {
       assert.equal(group.proxies.includes(GROUP.SG), false, `${group.name} -> SG`);
@@ -433,13 +424,35 @@ describe('buildProxyGroups with the lite region set', () => {
 
 describe('Ad Block group', () => {
   it('defaults to REJECT with DIRECT as the alternative', () => {
-    const groups = buildProxyGroups(REGIONS_MAP, ['proxy1'], {
-      ...ALL_FEATURES_ON,
-      proxyGroups: { ...ALL_FEATURES_ON.proxyGroups, adBlock: true },
-    });
-    const adBlock = groups.find(g => g.name === GROUP.ADBLOCK);
+    const adBlock = buildProxyGroups(REGIONS_MAP, ['proxy1'], 'on')
+      .find(g => g.name === GROUP.ADBLOCK);
     assert.deepEqual(adBlock.proxies, ['REJECT', 'DIRECT']);
-    assert.ok(!buildProxyGroups(REGIONS_MAP, ['proxy1'], ALL_FEATURES_ON)
-      .some(g => g.name === GROUP.ADBLOCK));
+    const withoutAds = renderProfile(withoutServices(FULL, 'ads'), ALL_FEATURES_ON, {
+      proxies: ['proxy1'], regions: REGIONS_MAP,
+    }).groups;
+    assert.ok(!withoutAds.some(g => g.name === GROUP.ADBLOCK));
+  });
+});
+
+describe('group icons', () => {
+  it('every emitted group carries its Qure icon', () => {
+    for (const [name, profile, features] of [
+      ['lite', LITE, liteFeatures], ['default', DEFAULT, defaultFeatures],
+      ['full', FULL, fullFeatures], ['ai', AI, aiFeatures],
+    ]) {
+      for (const group of renderProfile(profile, features).groups) {
+        assert.equal(group.icon, groupIcon(group.name), `${name}: ${group.name}`);
+        assert.match(group.icon, ICON_URL, `${name}: ${group.name}`);
+      }
+    }
+  });
+});
+
+describe('ai preset group order', () => {
+  it('keeps Apple before Microsoft', () => {
+    const names = renderProfile(AI, aiFeatures).groups.map(g => g.name);
+    assert.deepEqual(names, [
+      GROUP.STABLE, GROUP.AI_CN, GROUP.GITHUB, GROUP.APPLE, GROUP.MICROSOFT,
+    ]);
   });
 });

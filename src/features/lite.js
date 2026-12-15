@@ -26,29 +26,11 @@ export const features = {
     special: [],
   },
 
-  // 代理组选择：仅基础 + 地区 + 流媒体
-  proxyGroups: {
-    basic: true,
-    regional: true,
-    streaming: true,
-    ai: false,        // 不含 AI 服务组
-    social: false,    // 不含社交媒体组
-    gaming: false,    // 不含游戏组
-    special: false,   // 不含特殊组
-    pruneEmptyRegions: false,
-    adBlock: false,  // REJECT/DIRECT selector for ad domains
+  outbounds: {
+    pruneEmptyRegions: false,  // Drop regional groups that have no real node
   },
 
-  // 规则选择：仅基础 + 流媒体
-  rules: {
-    basic: true,
-    streaming: true,
-    ai: false,
-    social: false,
-    gaming: false,
-    special: false,
-    p2pDirect: true,  // Tailscale/ZeroTier daemon and port rules go DIRECT
-    adBlock: false,  // category-ads-all routed to the Ad Block selector
+  routing: {
     youtubeQuicBlock: true,  // Reject YouTube QUIC so it falls back to TCP
   },
 };

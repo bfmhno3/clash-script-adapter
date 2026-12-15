@@ -2,65 +2,119 @@
  * 完整方案入口（16 地区，含 TUN + Sniffer）
  * 构建产物：clash_verge_rev_full.min.js
  */
-import { DNS_STRICT, LOGGING_ENABLED, features } from '../features/full.js';
-import { getTargetPlatform } from '../modules/platform.js';
-import { cleanProxies } from '../modules/proxy-cleaner.js';
-import { getRegionProxies } from '../modules/regions.js';
-import { buildProxyGroups } from '../modules/proxy-groups.js';
-import { buildRules } from '../modules/rules.js';
-import { buildDnsConfig, buildStrictDnsConfig } from '../modules/dns.js';
-import { buildGlobalSettings, buildRuleProviders } from '../modules/global-settings.js';
-import { applyNetworkFeatures } from '../modules/network.js';
+import { LOGGING_ENABLED, features } from '../features/full.js';
 import { createLogger } from '../modules/logger.js';
+import { balancedOutbounds } from '../modules/outbounds/balanced.js';
+import { generateConfig } from '../modules/pipeline.js';
+import { privateNetwork } from '../modules/services/private-network.js';
+import { tailscale } from '../modules/services/tailscale.js';
+import { zerotier } from '../modules/services/zerotier.js';
+import { projectDirect } from '../modules/services/project-direct.js';
+import { ads } from '../modules/services/ads.js';
+import { gamesCn } from '../modules/services/games-cn.js';
+import { steamCdn } from '../modules/services/steam-cdn.js';
+import { gameDownloads } from '../modules/services/game-downloads.js';
+import { publicTrackers } from '../modules/services/public-trackers.js';
+import { youtube } from '../modules/services/youtube.js';
+import { appleTv } from '../modules/services/apple-tv.js';
+import { netflix } from '../modules/services/netflix.js';
+import { disney } from '../modules/services/disney.js';
+import { hbo } from '../modules/services/hbo.js';
+import { primeVideo } from '../modules/services/prime-video.js';
+import { emby } from '../modules/services/emby.js';
+import { spotify } from '../modules/services/spotify.js';
+import { bahamut } from '../modules/services/bahamut.js';
+import { openai } from '../modules/services/openai.js';
+import { gemini } from '../modules/services/gemini.js';
+import { aiCn } from '../modules/services/ai-cn.js';
+import { aiGlobal } from '../modules/services/ai-global.js';
+import { talkatone } from '../modules/services/talkatone.js';
+import { onedrive } from '../modules/services/onedrive.js';
+import { ptSites } from '../modules/services/pt-sites.js';
+import { paypal } from '../modules/services/paypal.js';
+import { steam } from '../modules/services/steam.js';
+import { games } from '../modules/services/games.js';
+import { github } from '../modules/services/github.js';
+import { speedtest } from '../modules/services/speedtest.js';
+import { customDirect } from '../modules/services/custom-direct.js';
+import { customProxy } from '../modules/services/custom-proxy.js';
+import { googleCn } from '../modules/services/google-cn.js';
+import { communication } from '../modules/services/communication.js';
+import { telegram } from '../modules/services/telegram.js';
+import { socialMedia } from '../modules/services/social-media.js';
+import { twitter } from '../modules/services/twitter.js';
+import { facebook } from '../modules/services/facebook.js';
+import { apple } from '../modules/services/apple.js';
+import { microsoft } from '../modules/services/microsoft.js';
+import { google } from '../modules/services/google.js';
+import { tiktok } from '../modules/services/tiktok.js';
+import { ecommerce } from '../modules/services/ecommerce.js';
+import { entertainment } from '../modules/services/entertainment.js';
+import { gfw } from '../modules/services/gfw.js';
+import { nonStandardPorts } from '../modules/services/non-standard-ports.js';
+import { china } from '../modules/services/china.js';
+import { match } from '../modules/services/match.js';
+
+const PROFILE = {
+  name: 'full',
+  outbounds: balancedOutbounds,
+  services: [
+    privateNetwork,
+    tailscale,
+    zerotier,
+    projectDirect,
+    ads,
+    gamesCn,
+    steamCdn,
+    gameDownloads,
+    publicTrackers,
+    youtube,
+    appleTv,
+    netflix,
+    disney,
+    hbo,
+    primeVideo,
+    emby,
+    spotify,
+    bahamut,
+    openai,
+    gemini,
+    aiCn,
+    aiGlobal,
+    talkatone,
+    onedrive,
+    ptSites,
+    paypal,
+    steam,
+    games,
+    github,
+    speedtest,
+    customDirect,
+    customProxy,
+    googleCn,
+    communication,
+    telegram,
+    socialMedia,
+    twitter,
+    facebook,
+    apple,
+    microsoft,
+    google,
+    tiktok,
+    ecommerce,
+    entertainment,
+    gfw,
+    nonStandardPorts,
+    china,
+    match,
+  ],
+};
 
 function main(config, profilename, rulesetPath) {
   const logger = LOGGING_ENABLED ?
     createLogger('preset.full', features.logging) :
     null;
-  const platform = getTargetPlatform(logger);
-  const proxies = cleanProxies(config.proxies, logger);
-  const proxyNames = proxies.map(proxy => proxy.name);
-  if (Array.isArray(config.proxies)) {
-    config.proxies = proxies;
-  }
-  const safeProxies = proxyNames.length > 0 ? proxyNames : ['DIRECT'];
-  const regions = getRegionProxies(safeProxies, logger);
-
-  if (logger && proxyNames.length === 0) {
-    logger.warn('empty-proxies-fallback', { platform, proxyCount: proxyNames.length });
-  }
-
-  const rules = buildRules(features, platform, logger);
-
-  Object.assign(config, buildGlobalSettings(platform, logger));
-  config.dns = DNS_STRICT ?
-    buildStrictDnsConfig(logger) :
-    buildDnsConfig(logger);
-  config['rule-providers'] = buildRuleProviders(rulesetPath, rules, logger);
-  config['proxy-groups'] = buildProxyGroups(regions, safeProxies, features, logger);
-  config.rules = rules;
-  applyNetworkFeatures(config, features, platform, logger);
-
-  if (logger) {
-    logger.info('config-generated', {
-      groupCount: config['proxy-groups'].length,
-      platform,
-      proxyCount: proxyNames.length,
-      ntp: features.ntp,
-      ruleCount: config.rules.length,
-      sniffer: features.sniffer,
-      tun: features.tun,
-    });
-    logger.debug('feature-summary', {
-      ai: features.proxyGroups.ai,
-      gaming: features.proxyGroups.gaming,
-      social: features.proxyGroups.social,
-      special: features.proxyGroups.special,
-      streaming: features.proxyGroups.streaming,
-    });
-  }
-
-  return config;
+  return generateConfig(config, rulesetPath, PROFILE, features, logger);
 }
 
-export { main };
+export { PROFILE, main };

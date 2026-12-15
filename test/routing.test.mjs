@@ -5,10 +5,17 @@ import { features as liteFeatures } from '../src/features/lite.js';
 import { features as defaultFeatures } from '../src/features/default.js';
 import { features as fullFeatures } from '../src/features/full.js';
 import { features as aiFeatures } from '../src/features/ai.js';
-import { buildRules } from '../src/modules/rules.js';
-import { buildProxyGroups } from '../src/modules/proxy-groups.js';
 import { GROUP } from '../src/modules/outbounds/names.js';
+import { collectRuleProviders } from '../src/modules/routing/providers.js';
+import { collectRuleEntries } from '../src/modules/routing/router.js';
+import { projectDirect } from '../src/modules/services/project-direct.js';
+import { aiCn } from '../src/modules/services/ai-cn.js';
+import { PROFILE as LITE } from '../src/presets/lite.js';
+import { PROFILE as DEFAULT } from '../src/presets/default.js';
+import { PROFILE as FULL } from '../src/presets/full.js';
+import { PROFILE as AI } from '../src/presets/ai.js';
 import { getRuleTarget } from './helpers/config-integrity.mjs';
+import { MINIMAL, renderProfile, withoutServices } from './helpers/profile.mjs';
 
 // Known overlaps only: GeoSite 58e9d88 (full export 7f884e9), Custom f037659.
 // Assume UDP support and supply IP conditions only for already known addresses.
@@ -17,7 +24,14 @@ function firstApplicableRule(rules, conditions) {
     conditions.some(condition => rule.startsWith(condition + ',')));
 }
 
-const presets = {lite: liteFeatures, default: defaultFeatures, full: fullFeatures, ai: aiFeatures};
+const presets = {
+  lite: [LITE, liteFeatures],
+  default: [DEFAULT, defaultFeatures],
+  full: [FULL, fullFeatures],
+  ai: [AI, aiFeatures],
+};
+const buildRules = (profile, features, platform) =>
+  renderProfile(profile, features, {platform}).rules;
 const customProxy = 'RULE-SET,Custom_Proxy_Domain';
 const customDirect = 'RULE-SET,Custom_Direct_Domain';
 const games = 'GEOSITE,category-games';
@@ -32,11 +46,12 @@ const overseasAi = 'GEOSITE,category-ai-!cn';
 const shop = 'GEOSITE,category-ecommerce';
 const domesticShop = 'AND,((GEOSITE,category-ecommerce),(GEOSITE,cn))';
 const quic = 'AND,((NETWORK,UDP),(DST-PORT,443),(GEOSITE,youtube))';
-const udp = 'AND,((NETWORK,UDP),(DST-PORT,41641/9993))';
+const udpTailscale = 'AND,((NETWORK,UDP),(DST-PORT,41641))';
+const udp = 'AND,((NETWORK,UDP),(DST-PORT,9993))';
 const nonStandard = 'NOT,((DST-PORT,80/443/8080/8443))';
 
 it('puts Linux daemons between private and project rules before ad blocking', () => {
-  assert.deepEqual(buildRules(fullFeatures, 'linux').slice(0, 7), [
+  assert.deepEqual(buildRules(FULL, fullFeatures, 'linux').slice(0, 7), [
     'GEOSITE,private,' + GROUP.DIRECT,
     'RULE-SET,private_IP,' + GROUP.DIRECT + ',no-resolve',
     'PROCESS-NAME,tailscaled,DIRECT',
@@ -47,9 +62,9 @@ it('puts Linux daemons between private and project rules before ad blocking', ()
   ]);
 });
 
-for (const [name, features] of Object.entries(presets)) {
+for (const [name, [profile, features]] of Object.entries(presets)) {
   describe(`${name} first matches`, () => {
-    const rules = buildRules(features, 'linux');
+    const rules = buildRules(profile, features, 'linux');
     const stable = name === 'ai';
     const social = name === 'default' || name === 'full';
     const direct = stable ? 'DIRECT' : GROUP.DIRECT;
@@ -127,11 +142,12 @@ for (const [name, features] of Object.entries(presets)) {
     sample('tailscale.com without process', [customProxy], viaCustom);
     sample('UDP 9993 without service', [udp, nonStandard], udp + ',DIRECT');
     it('uses Custom for tailscale.com on Android', () => {
-      assert.equal(firstApplicableRule(buildRules(features, 'android'), daemon), viaCustom, name);
+      assert.equal(firstApplicableRule(buildRules(profile, features, 'android'), daemon), viaCustom, name);
     });
     it('disables both daemon and UDP exceptions', () => {
-      const off = buildRules({...features, rules: {...features.rules, p2pDirect: false}}, 'linux');
-      assert.ok(!off.some(rule => rule.startsWith('PROCESS-NAME,') || rule.startsWith(udp + ',')));
+      const off = buildRules(withoutServices(profile, 'tailscale', 'zerotier'), features, 'linux');
+      assert.ok(!off.some(rule => rule.startsWith('PROCESS-NAME,') || rule.startsWith(udp + ',') ||
+        rule.startsWith(udpTailscale + ',')));
       assert.equal(firstApplicableRule(off, [udp, nonStandard]),
         stable ? fallback : nonStandard + ',' + GROUP.NON_STD, name);
     });
@@ -152,100 +168,57 @@ for (const [name, features] of Object.entries(presets)) {
   });
 }
 
-const ALL_ON = {
-  rules: {
-    basic: true, streaming: true, ai: true, social: true,
-    gaming: true, special: true, p2pDirect: true,
-  },
-};
-
-const ALL_OFF = {
-  rules: {
-    basic: true, streaming: false, ai: false, social: false,
-    gaming: false, special: false,
-  },
-};
-
-const ALL_PROXY_GROUPS_ON = {
-  regions: {
-    core: ['hk', 'us', 'jp', 'sg', 'tw', 'kr'],
-    extended: ['ca', 'gb', 'fr', 'de', 'nl', 'tr', 'ru'],
-    special: ['other', 'home', 'low'],
-  },
-  proxyGroups: {
-    basic: true, regional: true, streaming: true, ai: true,
-    social: true, gaming: true, special: true,
-  },
-};
-
 const REGIONS_MAP = {
-  hk: ['HK01'],
-  us: ['US01'],
-  jp: ['JP01'],
-  sg: ['SG01'],
-  tw: ['TW01'],
-  kr: ['KR01'],
-  ca: ['CA01'],
-  gb: ['GB01'],
-  fr: ['FR01'],
-  de: ['DE01'],
-  nl: ['NL01'],
-  tr: ['TR01'],
-  ru: ['RU01'],
-  other: ['OTHER01'],
-  home: ['HOME01'],
-  low: ['LOW01'],
+  hk: ['HK01'], us: ['US01'], jp: ['JP01'], sg: ['SG01'], tw: ['TW01'], kr: ['KR01'],
+  ca: ['CA01'], gb: ['GB01'], fr: ['FR01'], de: ['DE01'], nl: ['NL01'], tr: ['TR01'],
+  ru: ['RU01'], other: ['OTHER01'], home: ['HOME01'], low: ['LOW01'],
 };
 
-describe('buildRules', () => {
+describe('renderProfile rules', () => {
+  const ON = buildRules(FULL, fullFeatures);
+  const OFF = buildRules(MINIMAL, liteFeatures);
+
   it('always includes basic rules', () => {
-    const rules = buildRules(ALL_OFF);
-    assert.ok(rules.some(r => r.includes('private')));
-    assert.ok(rules.includes('RULE-SET,Project_Direct_Domain,' + GROUP.DIRECT));
+    assert.ok(OFF.some(r => r.includes('private')));
+    assert.ok(OFF.includes('RULE-SET,Project_Direct_Domain,' + GROUP.DIRECT));
   });
 
   it('proxies google-cn before the China direct fallback', () => {
-    for (const [features, target] of [
-      [ALL_OFF, GROUP.MANUAL],
-      [ALL_ON, GROUP.GOOGLE],
-      [{rules: {stableEgress: true}}, GROUP.STABLE],
+    for (const [profile, features, target] of [
+      [MINIMAL, liteFeatures, GROUP.MANUAL],
+      [FULL, fullFeatures, GROUP.GOOGLE],
+      [AI, aiFeatures, GROUP.STABLE],
     ]) {
-      const rules = buildRules(features);
-      const firstMatch = rules.find(rule =>
+      const firstMatch = buildRules(profile, features).find(rule =>
         rule.startsWith('GEOSITE,google-cn,') || rule.startsWith('GEOSITE,cn,'));
       assert.equal(firstMatch, 'GEOSITE,google-cn,' + target);
     }
   });
 
   it('always includes tail rules with MATCH last', () => {
-    const rules = buildRules(ALL_OFF);
-    const last = rules[rules.length - 1];
+    const last = OFF[OFF.length - 1];
     assert.ok(last.startsWith('MATCH,'));
     assert.ok(last.includes(GROUP.CATCH_ALL));
-    assert.ok(rules.some(r => r.includes('cn,')));
+    assert.ok(OFF.some(r => r.includes('cn,')));
   });
 
-  it('streaming toggle controls YouTube/Netflix rules', () => {
-    const on = buildRules(ALL_ON);
-    const off = buildRules(ALL_OFF);
-    assert.ok(on.some(r => r.includes('youtube')));
-    assert.ok(!off.some(r => r.includes('youtube')));
-    assert.ok(on.some(r => r.includes('netflix')));
-    assert.ok(!off.some(r => r.includes('netflix')));
-  });
-
-  it('ai toggle controls OpenAI/Gemini rules', () => {
-    const on = buildRules(ALL_ON);
-    const off = buildRules(ALL_OFF);
-    assert.ok(on.some(r => r.includes('openai')));
-    assert.ok(!off.some(r => r.includes('openai')));
-    assert.ok(on.some(r => r.includes('google-gemini')));
-    assert.ok(!off.some(r => r.includes('google-gemini')));
-  });
+  for (const [title, markers] of [
+    ['streaming services', ['youtube', 'netflix']],
+    ['AI services', ['openai', 'google-gemini']],
+    ['social services', ['telegram', 'twitter', 'facebook']],
+    ['gaming services', ['steam,', 'category-games,']],
+    ['special services', ['paypal']],
+  ]) {
+    it(`${title} are only routed when their services are listed`, () => {
+      for (const marker of markers) {
+        assert.ok(ON.some(r => r.includes(marker)), marker);
+        assert.ok(!OFF.some(r => r.includes(marker)), marker);
+      }
+    });
+  }
 
   it('AI rules target the unified AI Services group', () => {
-    const rules = buildRules(ALL_ON);
-    const aiRules = rules.filter(rule => (
+    const aiRules = ON.filter(rule => (
       rule.startsWith('GEOSITE,openai,') ||
         rule.startsWith('GEOSITE,google-gemini,') ||
         rule.startsWith('GEOSITE,category-ai-!cn,')
@@ -257,33 +230,6 @@ describe('buildRules', () => {
     }
   });
 
-  it('social toggle controls Telegram/Twitter/Facebook rules', () => {
-    const on = buildRules(ALL_ON);
-    const off = buildRules(ALL_OFF);
-    assert.ok(on.some(r => r.includes('telegram')));
-    assert.ok(!off.some(r => r.includes('telegram')));
-    assert.ok(on.some(r => r.includes('twitter')));
-    assert.ok(!off.some(r => r.includes('twitter')));
-    assert.ok(on.some(r => r.includes('facebook')));
-    assert.ok(!off.some(r => r.includes('facebook')));
-  });
-
-  it('gaming toggle controls Steam/game rules', () => {
-    const on = buildRules(ALL_ON);
-    const off = buildRules(ALL_OFF);
-    assert.ok(on.some(r => r.includes('steam,')));
-    assert.ok(!off.some(r => r.includes('steam,')));
-    assert.ok(on.some(r => r.includes('category-games,')));
-    assert.ok(!off.some(r => r.includes('category-games,')));
-  });
-
-  it('special toggle controls PayPal rules', () => {
-    const on = buildRules(ALL_ON);
-    const off = buildRules(ALL_OFF);
-    assert.ok(on.some(r => r.includes('paypal')));
-    assert.ok(!off.some(r => r.includes('paypal')));
-  });
-
   it('generates only DIRECT P2P daemon PROCESS-NAME rules per platform', () => {
     const expected = {
       windows: ['tailscaled.exe', 'zerotier-one_x64.exe'],
@@ -293,7 +239,7 @@ describe('buildRules', () => {
       unknown: ['tailscaled', 'tailscaled.exe', 'zerotier-one', 'zerotier-one_x64.exe'],
     };
     for (const platform of Object.keys(expected)) {
-      const names = buildRules(ALL_ON, platform)
+      const names = buildRules(FULL, fullFeatures, platform)
         .filter(r => r.startsWith('PROCESS-NAME,'))
         .map(r => {
           const [, name, target] = r.split(',');
@@ -304,22 +250,24 @@ describe('buildRules', () => {
     }
   });
 
-  it('adds the P2P UDP port rule only when p2pDirect is on', () => {
-    const portRule = 'AND,((NETWORK,UDP),(DST-PORT,41641/9993)),DIRECT';
-    assert.ok(buildRules(ALL_ON, 'linux').includes(portRule));
-    assert.ok(!buildRules(ALL_OFF, 'linux').includes(portRule));
+  it('adds the P2P UDP port rules only when the overlay services are listed', () => {
+    const portRules = [udpTailscale + ',DIRECT', udp + ',DIRECT'];
+    const on = buildRules(FULL, fullFeatures, 'linux');
+    const off = buildRules(MINIMAL, liteFeatures, 'linux');
+    for (const portRule of portRules) {
+      assert.ok(on.includes(portRule), portRule);
+      assert.ok(!off.includes(portRule), portRule);
+    }
+    assert.ok(on.indexOf(portRules[0]) < on.indexOf(portRules[1]));
   });
 
-  it('all features on produces more rules than all off', () => {
-    const on = buildRules(ALL_ON);
-    const off = buildRules(ALL_OFF);
-    assert.ok(on.length > off.length);
+  it('listing every service produces more rules than the minimal profile', () => {
+    assert.ok(ON.length > OFF.length);
   });
 
   it('all rules reference valid GROUP names', () => {
     const groupValues = new Set(Object.values(GROUP));
-    const rules = buildRules(ALL_ON);
-    for (const rule of rules) {
+    for (const rule of buildRules(FULL, fullFeatures, 'windows')) {
       const groupPart = getRuleTarget(rule)?.trim();
       if (groupPart) {
         const group = groupPart.replace(/,no-resolve$/, '');
@@ -331,12 +279,11 @@ describe('buildRules', () => {
     }
   });
 
-  it('all rules reference generated groups for matching feature switches', () => {
-    const generatedGroupNames = new Set(
-      buildProxyGroups(REGIONS_MAP, ['HK01', 'US01', 'JP01'], ALL_PROXY_GROUPS_ON)
-        .map(group => group.name)
-    );
-    const rules = buildRules(ALL_ON, 'windows');
+  it('all rules reference generated groups', () => {
+    const {groups, rules} = renderProfile(FULL, fullFeatures, {
+      platform: 'windows', regions: REGIONS_MAP,
+    });
+    const generatedGroupNames = new Set(groups.map(group => group.name));
 
     for (const rule of rules) {
       const groupPart = getRuleTarget(rule)?.trim();
@@ -350,21 +297,14 @@ describe('buildRules', () => {
   });
 });
 
-const STABLE = {
-  rules: {
-    basic: true, streaming: false, ai: false, social: false,
-    gaming: false, special: false, stableEgress: true,
-  },
-};
-
 describe('project routing priority', () => {
-  for (const [mode, features, direct, overseas] of [
-    ['normal', ALL_ON, GROUP.DIRECT, GROUP.AI],
-    ['disabled', ALL_OFF, GROUP.DIRECT, null],
-    ['stable', STABLE, 'DIRECT', GROUP.STABLE],
+  for (const [mode, profile, features, direct, overseas] of [
+    ['normal', FULL, fullFeatures, GROUP.DIRECT, GROUP.AI],
+    ['disabled', MINIMAL, liteFeatures, GROUP.DIRECT, null],
+    ['stable', AI, aiFeatures, 'DIRECT', GROUP.STABLE],
   ]) {
     it(`${mode}: applies project domains once before third-party lists`, () => {
-      const rules = buildRules(features);
+      const rules = buildRules(profile, features, 'android');
       const start = rules.indexOf(`RULE-SET,private_IP,${direct},no-resolve`);
       assert.ok(start >= 0);
       const expected = [`RULE-SET,Project_Direct_Domain,${direct}`];
@@ -374,7 +314,7 @@ describe('project routing priority', () => {
     });
 
     it(`${mode}: preserves explicit overseas routes before domestic AI exceptions`, () => {
-      const rules = buildRules(features);
+      const rules = buildRules(profile, features);
       if (!overseas) {
         assert.ok(!rules.some(rule => rule.includes('GEOSITE,category-ai-')));
         return;
@@ -391,50 +331,35 @@ describe('project routing priority', () => {
   }
 });
 
-const STABLE_PROXY_GROUPS = {
-  regions: { core: [], extended: [], special: [] },
-  proxyGroups: {
-    basic: true, regional: false, streaming: false, ai: false,
-    social: false, gaming: false, special: false, stableEgress: true,
-  },
-};
+describe('stable egress rules', () => {
+  const STABLE_RULES = buildRules(AI, aiFeatures);
 
-describe('buildRules stable egress', () => {
   it('routes everything else through the fixed exit group', () => {
-    const rules = buildRules(STABLE);
-
-    assert.equal(rules[rules.length - 1], 'MATCH,' + GROUP.STABLE);
+    assert.equal(STABLE_RULES[STABLE_RULES.length - 1], 'MATCH,' + GROUP.STABLE);
   });
 
   it('keeps China-direct rules with no-resolve', () => {
-    const rules = buildRules(STABLE);
-
-    assert.ok(rules.includes('GEOSITE,cn,DIRECT'));
-    assert.ok(rules.includes('RULE-SET,cn-ip,DIRECT,no-resolve'));
+    assert.ok(STABLE_RULES.includes('GEOSITE,cn,DIRECT'));
+    assert.ok(STABLE_RULES.includes('RULE-SET,cn-ip,DIRECT,no-resolve'));
   });
 
   it('targets the builtin DIRECT outbound instead of a Direct group', () => {
-    const rules = buildRules(STABLE);
-
-    assert.ok(!rules.some(rule => rule.split(',').includes(GROUP.DIRECT)));
-    assert.ok(rules.some(rule => rule.endsWith(',DIRECT')));
+    assert.ok(!STABLE_RULES.some(rule => rule.split(',').includes(GROUP.DIRECT)));
+    assert.ok(STABLE_RULES.some(rule => rule.endsWith(',DIRECT')));
   });
 
   it('drops manual, streaming, gaming, and special rules', () => {
-    const rules = buildRules(STABLE);
-
     for (const group of [GROUP.MANUAL, GROUP.AUTO, GROUP.CATCH_ALL, GROUP.AI]) {
-      assert.ok(!rules.some(rule => rule.endsWith(',' + group)), `unexpected ${group}`);
+      assert.ok(!STABLE_RULES.some(rule => rule.endsWith(',' + group)), `unexpected ${group}`);
     }
     for (const marker of ['GEOSITE,youtube,', 'GEOSITE,telegram,', 'GEOSITE,steam,', 'GEOSITE,paypal,']) {
-      assert.ok(!rules.some(rule => rule.startsWith(marker)), `unexpected ${marker}`);
+      assert.ok(!STABLE_RULES.some(rule => rule.startsWith(marker)), `unexpected ${marker}`);
     }
   });
 
   it('routes AI hostnames to the fixed exit before Apple and Microsoft', () => {
-    const rules = buildRules(STABLE);
-    const appleIndex = rules.indexOf('GEOSITE,apple,' + GROUP.APPLE);
-    const microsoftIndex = rules.indexOf('GEOSITE,microsoft,' + GROUP.MICROSOFT);
+    const appleIndex = STABLE_RULES.indexOf('GEOSITE,apple,' + GROUP.APPLE);
+    const microsoftIndex = STABLE_RULES.indexOf('GEOSITE,microsoft,' + GROUP.MICROSOFT);
     const stableFirst = [
       'GEOSITE,openai,' + GROUP.STABLE,
       'GEOSITE,category-ai-!cn,' + GROUP.STABLE,
@@ -444,7 +369,7 @@ describe('buildRules stable egress', () => {
     ];
 
     for (const rule of stableFirst) {
-      const index = rules.indexOf(rule);
+      const index = STABLE_RULES.indexOf(rule);
       assert.notEqual(index, -1, `missing ${rule}`);
       assert.ok(index < appleIndex, `${rule} must precede Apple`);
       assert.ok(index < microsoftIndex, `${rule} must precede Microsoft`);
@@ -452,11 +377,10 @@ describe('buildRules stable egress', () => {
   });
 
   it('every rule target exists in the stable group set', () => {
-    const generatedGroupNames = new Set(
-      buildProxyGroups(REGIONS_MAP, ['HK01', 'US01'], STABLE_PROXY_GROUPS)
-        .map(group => group.name)
-    );
-    const rules = buildRules(STABLE, 'windows');
+    const {groups, rules} = renderProfile(AI, aiFeatures, {
+      platform: 'windows', proxies: ['HK01', 'US01'], regions: REGIONS_MAP,
+    });
+    const generatedGroupNames = new Set(groups.map(group => group.name));
 
     for (const rule of rules) {
       const groupPart = getRuleTarget(rule)?.trim();
@@ -470,7 +394,7 @@ describe('buildRules stable egress', () => {
   });
 
   it('routes onedrive before microsoft and fcm before google', () => {
-    const rules = buildRules(ALL_ON, 'linux');
+    const rules = buildRules(FULL, fullFeatures, 'linux');
     const at = prefix => rules.findIndex(rule => rule.startsWith(prefix));
     assert.ok(at('GEOSITE,onedrive,') < at('GEOSITE,microsoft,'));
     assert.ok(at('GEOSITE,googlefcm,') < at('GEOSITE,google,'));
@@ -478,7 +402,7 @@ describe('buildRules stable egress', () => {
   });
 
   it('places the non-standard port rule right before the tail rules', () => {
-    const rules = buildRules(ALL_OFF, 'linux');
+    const rules = buildRules(MINIMAL, liteFeatures, 'linux');
     assert.equal(
       rules[rules.length - 4],
       'NOT,((DST-PORT,80/443/8080/8443)),' + GROUP.NON_STD
@@ -486,16 +410,145 @@ describe('buildRules stable egress', () => {
   });
 
   it('routes ads to the Ad Block selector and rejects YouTube QUIC when enabled', () => {
-    const rules = buildRules({
-      rules: { ...ALL_ON.rules, adBlock: true, youtubeQuicBlock: true },
-    }, 'linux');
+    const rules = buildRules(FULL, fullFeatures, 'linux');
     const quic = 'AND,((NETWORK,UDP),(DST-PORT,443),(GEOSITE,youtube)),REJECT';
     const youtube = rules.findIndex(rule => rule.startsWith('GEOSITE,youtube,'));
+    const noQuic = buildRules(FULL, {...fullFeatures, routing: {youtubeQuicBlock: false}}, 'linux');
+    const noAds = buildRules(withoutServices(FULL, 'ads'), fullFeatures, 'linux');
 
     assert.ok(rules.includes('GEOSITE,category-ads-all,' + GROUP.ADBLOCK));
     assert.ok(rules.indexOf(quic) !== -1 && rules.indexOf(quic) < youtube);
     assert.equal(getRuleTarget(quic), 'REJECT');
-    assert.ok(!buildRules(ALL_ON, 'linux').includes(quic));
-    assert.ok(!buildRules(ALL_ON, 'linux').some(rule => rule.includes('category-ads-all')));
+    assert.ok(!noQuic.includes(quic));
+    assert.ok(!noAds.some(rule => rule.includes('category-ads-all')));
+  });
+});
+
+describe('service composition', () => {
+  const profiles = {lite: LITE, default: DEFAULT, full: FULL, ai: AI};
+
+  it('keeps shared services in the same relative order across presets', () => {
+    const names = Object.keys(profiles);
+    for (const a of names) {
+      for (const b of names) {
+        const idsB = profiles[b].services.map(s => s.id);
+        const shared = profiles[a].services.map(s => s.id).filter(id => idsB.includes(id));
+        assert.deepEqual(shared, idsB.filter(id => shared.includes(id)), `${a} vs ${b}`);
+      }
+    }
+  });
+
+  it('uses unique service ids and one provider object per provider name', () => {
+    for (const [name, profile] of Object.entries(profiles)) {
+      const ids = profile.services.map(s => s.id);
+      assert.deepEqual(ids, [...new Set(ids)], name);
+      const byName = new Map();
+      for (const entry of renderProfile(profile, features(name)).entries) {
+        if (!entry.provider) continue;
+        const known = byName.get(entry.provider.name);
+        assert.ok(!known || known === entry.provider, `${name}: ${entry.provider.name}`);
+        byName.set(entry.provider.name, entry.provider);
+      }
+    }
+  });
+
+  it('collapses selectors without a fixed choice into Fixed Exit', () => {
+    const {groups, rules} = renderProfile(AI, aiFeatures);
+    assert.ok(rules.includes('GEOSITE,openai,' + GROUP.STABLE));
+    assert.ok(!groups.some(group => group.name === GROUP.AI));
+  });
+
+  it('routes google-cn per preset', () => {
+    for (const [name, target] of [
+      ['full', GROUP.GOOGLE], ['default', GROUP.GOOGLE],
+      ['lite', GROUP.MANUAL], ['ai', GROUP.STABLE],
+    ]) {
+      const {groups, rules} = renderProfile(profiles[name], features(name));
+      assert.ok(rules.includes('GEOSITE,google-cn,' + target), name);
+      if (name === 'lite' || name === 'ai') {
+        assert.ok(!groups.some(group => group.name === GROUP.GOOGLE), name);
+      }
+    }
+  });
+});
+
+function features(name) {
+  return {lite: liteFeatures, default: defaultFeatures, full: fullFeatures, ai: aiFeatures}[name];
+}
+
+describe('collectRuleProviders', () => {
+  const union = () => {
+    const entries = [
+      ...renderProfile(FULL, fullFeatures).entries,
+      ...renderProfile(AI, aiFeatures).entries,
+    ];
+    return collectRuleProviders(entries);
+  };
+
+  it('loads project domain lists over HTTP without inline payloads', () => {
+    const providers = collectRuleProviders(collectRuleEntries([projectDirect, aiCn], fullFeatures, 'linux'));
+    for (const [name, file] of [
+      ['Project_Direct_Domain', 'direct.list'],
+      ['Project_AI_CN_Domain', 'ai-cn.list'],
+    ]) {
+      assert.deepEqual(providers[name], {
+        type: 'http', behavior: 'domain', format: 'text', interval: 28800,
+        path: `./rulesets/${name}.list`,
+        url: `https://testingcf.jsdelivr.net/gh/bfmhno3/clash-script-adapter@main/rules/${file}`,
+      });
+    }
+  });
+
+  it('returns only providers referenced by the entries', () => {
+    const providers = collectRuleProviders(collectRuleEntries([aiCn], fullFeatures, 'linux'), './custom');
+    assert.deepEqual(Object.keys(providers), ['Project_AI_CN_Domain']);
+    assert.equal(providers.Project_AI_CN_Domain.path, './custom/Project_AI_CN_Domain.list');
+    assert.deepEqual(collectRuleProviders([]), {});
+  });
+
+  it('each provider has required fields', () => {
+    for (const [name, provider] of Object.entries(union())) {
+      assert.ok(provider.type, `${name}: type`);
+      assert.ok(provider.behavior, `${name}: behavior`);
+      assert.ok(provider.format, `${name}: format`);
+      assert.ok(provider.url, `${name}: url`);
+      assert.ok(provider.path, `${name}: path`);
+      assert.equal(provider.interval, 28800, `${name}: interval`);
+    }
+  });
+
+  it('provider URLs avoid gh-proxy rate limiting', () => {
+    for (const [name, provider] of Object.entries(union())) {
+      assert.ok(
+        !provider.url.startsWith('https://gh-proxy.com/'),
+        `${name}: URL should not use gh-proxy, got ${provider.url}`
+      );
+    }
+  });
+
+  it('mrs providers explicitly declare mrs format', () => {
+    for (const [name, provider] of Object.entries(union())) {
+      if (provider.path.endsWith('.mrs')) {
+        assert.equal(provider.format, 'mrs', `${name}: format`);
+      }
+    }
+  });
+
+  it('list providers explicitly declare text format', () => {
+    for (const [name, provider] of Object.entries(union())) {
+      if (provider.path.endsWith('.list')) {
+        assert.equal(provider.format, 'text', `${name}: format`);
+      }
+    }
+  });
+
+  it('omits retired Giveup sources', () => {
+    const providers = union();
+    for (const name of ['giveup_direct', 'giveup_proxy']) {
+      assert.equal(name in providers, false, name);
+    }
+    for (const provider of Object.values(providers)) {
+      assert.doesNotMatch(provider.url, /Giveupmoon/i);
+    }
   });
 });

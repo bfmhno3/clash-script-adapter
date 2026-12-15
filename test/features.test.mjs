@@ -33,22 +33,11 @@ describe('features/full.js', () => {
     assert.equal(all.length, 16);
   });
 
-  it('enables all proxy group switches', () => {
-    assert.equal(fullFeatures.proxyGroups.streaming, true);
-    assert.equal(fullFeatures.proxyGroups.ai, true);
-    assert.equal(fullFeatures.proxyGroups.social, true);
-    assert.equal(fullFeatures.proxyGroups.gaming, true);
-    assert.equal(fullFeatures.proxyGroups.special, true);
-    assert.equal(fullFeatures.proxyGroups.pruneEmptyRegions, true);
+  it('prunes empty regions and blocks YouTube QUIC', () => {
+    assert.equal(fullFeatures.outbounds.pruneEmptyRegions, true);
+    assert.equal(fullFeatures.routing.youtubeQuicBlock, true);
   });
 
-  it('enables all rule switches', () => {
-    assert.equal(fullFeatures.rules.streaming, true);
-    assert.equal(fullFeatures.rules.ai, true);
-    assert.equal(fullFeatures.rules.social, true);
-    assert.equal(fullFeatures.rules.gaming, true);
-    assert.equal(fullFeatures.rules.special, true);
-  });
 });
 
 describe('features/default.js', () => {
@@ -75,18 +64,11 @@ describe('features/default.js', () => {
     assert.equal(defaultFeatures.regions.special.length, 0);
   });
 
-  it('enables streaming/ai/social/gaming, disables special', () => {
-    assert.equal(defaultFeatures.proxyGroups.streaming, true);
-    assert.equal(defaultFeatures.proxyGroups.ai, true);
-    assert.equal(defaultFeatures.proxyGroups.social, true);
-    assert.equal(defaultFeatures.proxyGroups.gaming, true);
-    assert.equal(defaultFeatures.proxyGroups.special, false);
-    assert.equal(defaultFeatures.proxyGroups.pruneEmptyRegions, false);
+  it('keeps empty regions and blocks YouTube QUIC', () => {
+    assert.equal(defaultFeatures.outbounds.pruneEmptyRegions, false);
+    assert.equal(defaultFeatures.routing.youtubeQuicBlock, true);
   });
 
-  it('disables special rules', () => {
-    assert.equal(defaultFeatures.rules.special, false);
-  });
 });
 
 describe('features/lite.js', () => {
@@ -113,23 +95,11 @@ describe('features/lite.js', () => {
     assert.equal(liteFeatures.regions.special.length, 0);
   });
 
-  it('enables streaming only, disables ai/social/gaming/special', () => {
-    assert.equal(liteFeatures.proxyGroups.streaming, true);
-    assert.equal(liteFeatures.proxyGroups.ai, false);
-    assert.equal(liteFeatures.proxyGroups.social, false);
-    assert.equal(liteFeatures.proxyGroups.gaming, false);
-    assert.equal(liteFeatures.proxyGroups.special, false);
-    assert.equal(liteFeatures.proxyGroups.pruneEmptyRegions, false);
+  it('keeps empty regions and blocks YouTube QUIC', () => {
+    assert.equal(liteFeatures.outbounds.pruneEmptyRegions, false);
+    assert.equal(liteFeatures.routing.youtubeQuicBlock, true);
   });
 
-  it('enables only basic and streaming rules', () => {
-    assert.equal(liteFeatures.rules.basic, true);
-    assert.equal(liteFeatures.rules.streaming, true);
-    assert.equal(liteFeatures.rules.ai, false);
-    assert.equal(liteFeatures.rules.social, false);
-    assert.equal(liteFeatures.rules.gaming, false);
-    assert.equal(liteFeatures.rules.special, false);
-  });
 });
 
 describe('features/ai.js', () => {
@@ -150,57 +120,42 @@ describe('features/ai.js', () => {
     assert.equal(aiFeatures.dns.strict, false);
   });
 
-  it('enables stable egress for groups and rules', () => {
-    assert.equal(aiFeatures.proxyGroups.stableEgress, true);
-    assert.equal(aiFeatures.rules.stableEgress, true);
+  it('keeps empty regions and allows YouTube QUIC', () => {
+    assert.equal(aiFeatures.outbounds.pruneEmptyRegions, false);
+    assert.equal(aiFeatures.routing.youtubeQuicBlock, false);
   });
 
-  it('disables the standalone AI selector and rule switch', () => {
-    assert.equal(aiFeatures.proxyGroups.ai, false);
-    assert.equal(aiFeatures.rules.ai, false);
-  });
 
-  it('disables every other group and rule switch', () => {
-    const offSwitches = [
-      'streaming', 'social', 'gaming', 'special',
-    ];
-    for (const key of offSwitches) {
-      assert.equal(aiFeatures.proxyGroups[key], false, `proxyGroups.${key}`);
-      assert.equal(aiFeatures.rules[key], false, `rules.${key}`);
-    }
-  });
 });
 
-describe('ad block and YouTube QUIC flags', () => {
+describe('outbound and routing flags', () => {
   it('match the preset table', () => {
     const expected = {
       lite: [liteFeatures, false, true],
-      default: [defaultFeatures, true, true],
+      default: [defaultFeatures, false, true],
       full: [fullFeatures, true, true],
       ai: [aiFeatures, false, false],
     };
-    for (const [name, [f, adBlock, quic]] of Object.entries(expected)) {
-      assert.equal(f.proxyGroups.adBlock, adBlock, `${name}: proxyGroups.adBlock`);
-      assert.equal(f.rules.adBlock, adBlock, `${name}: rules.adBlock`);
-      assert.equal(f.rules.youtubeQuicBlock, quic, `${name}: youtubeQuicBlock`);
+    for (const [name, [f, prune, quic]] of Object.entries(expected)) {
+      assert.equal(f.outbounds.pruneEmptyRegions, prune, `${name}: pruneEmptyRegions`);
+      assert.equal(f.routing.youtubeQuicBlock, quic, `${name}: youtubeQuicBlock`);
     }
   });
 });
 
 describe('features consistency', () => {
+  const all = { full: fullFeatures, default: defaultFeatures, lite: liteFeatures, ai: aiFeatures };
+
   it('all presets expose a boolean dns.strict switch', () => {
-    for (const [name, f] of Object.entries({ full: fullFeatures, default: defaultFeatures, lite: liteFeatures, ai: aiFeatures })) {
+    for (const [name, f] of Object.entries(all)) {
       assert.equal(typeof f.dns.strict, 'boolean', `${name}: dns.strict must be boolean`);
     }
   });
 
-  it('proxyGroups and rules switches are aligned across presets', () => {
-    for (const [name, f] of Object.entries({ full: fullFeatures, default: defaultFeatures, lite: liteFeatures, ai: aiFeatures })) {
-      assert.equal(f.proxyGroups.streaming, f.rules.streaming, `${name}: streaming mismatch`);
-      assert.equal(f.proxyGroups.ai, f.rules.ai, `${name}: ai mismatch`);
-      assert.equal(f.proxyGroups.social, f.rules.social, `${name}: social mismatch`);
-      assert.equal(f.proxyGroups.gaming, f.rules.gaming, `${name}: gaming mismatch`);
-      assert.equal(f.proxyGroups.special, f.rules.special, `${name}: special mismatch`);
+  it('no preset keeps theme switches', () => {
+    for (const [name, f] of Object.entries(all)) {
+      assert.equal('proxyGroups' in f, false, `${name}: proxyGroups`);
+      assert.equal('rules' in f, false, `${name}: rules`);
     }
   });
 });

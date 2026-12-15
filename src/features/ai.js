@@ -26,31 +26,11 @@ export const features = {
     special: [],
   },
 
-  proxyGroups: {
-    basic: true,
-    regional: false,
-    streaming: false,
-    ai: false,      // AI rules point at the fixed exit group instead.
-    social: false,
-    gaming: false,
-    special: false,
-    pruneEmptyRegions: false,
-    // stableEgress replaces regional and AI selectors with one fixed node.
-    stableEgress: true,
-    adBlock: false,  // REJECT/DIRECT selector for ad domains
+  outbounds: {
+    pruneEmptyRegions: false,  // Drop regional groups that have no real node
   },
 
-  rules: {
-    basic: true,
-    streaming: false,
-    ai: false,
-    social: false,
-    gaming: false,
-    special: false,
-    // stableEgress includes AI-first rules and a fixed MATCH target.
-    stableEgress: true,
-    p2pDirect: true,  // Tailscale/ZeroTier daemon and port rules go DIRECT
-    adBlock: false,  // category-ads-all routed to the Ad Block selector
+  routing: {
     youtubeQuicBlock: false,  // Reject YouTube QUIC so it falls back to TCP
   },
 };
