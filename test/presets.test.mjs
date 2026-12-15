@@ -270,6 +270,34 @@ describe('preset/ai', () => {
 });
 
 describe('all presets', () => {
+  it('lists service selectors before global and regional speed tests', () => {
+    const common = [GROUP.MANUAL, GROUP.AI, GROUP.AI_CN, GROUP.GOOGLE, GROUP.GITHUB];
+    const core = [GROUP.AUTO, GROUP.HK, GROUP.US, GROUP.JP];
+    for (const [main, first, tests] of [
+      [liteMain, [GROUP.MANUAL, GROUP.YOUTUBE], core],
+      [defaultMain, common, [...core, GROUP.SG, GROUP.TW, GROUP.KR]],
+      [fullMain, common, [GROUP.AUTO, GROUP.JP]],
+      [aiMain, [GROUP.STABLE, GROUP.AI_CN, GROUP.GITHUB, GROUP.MICROSOFT, GROUP.APPLE], []],
+    ]) {
+      const groups = main(mockConfig(['JP01']), 'Profile')['proxy-groups'];
+      const names = groups.map(group => group.name);
+      assert.ok(!names.some(name => name.endsWith('Google FCM')));
+      const google = groups.filter(group => group.name === GROUP.GOOGLE);
+      assert.deepEqual(google.map(group => group.proxies[0]),
+        main === defaultMain || main === fullMain ? [GROUP.AUTO] : []);
+      const split = groups.length - tests.length;
+      assert.ok(groups.slice(0, split).every(group => group.type === 'select'));
+      assert.ok(groups.slice(split).every(group => group.type === 'url-test'));
+      assert.deepEqual(names.slice(split), tests);
+      if (main === aiMain) {
+        assert.deepEqual(names, first);
+      } else {
+        assert.deepEqual(names.slice(0, first.length), first);
+        assert.deepEqual(names.slice(split - 3, split),
+          [GROUP.CATCH_ALL, GROUP.NON_STD, GROUP.DIRECT]);
+      }
+    }
+  });
   it('generates lean DNS by default', () => {
     const presets = { full: fullMain, default: defaultMain, lite: liteMain, ai: aiMain };
     for (const [name, main] of Object.entries(presets)) {

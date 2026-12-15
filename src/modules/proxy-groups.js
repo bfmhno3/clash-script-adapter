@@ -254,22 +254,7 @@ export function buildProxyGroups(regions, safeProxies, features, logger = null) 
   const regionGroups = filterRegionGroups(rawRegionGroups, prunedRegionGroupNames);
   const allProxies = buildAllRegionProxies(features, regionGroups);
 
-  // Always-present basic groups
   const groups = [
-    {
-      name: GROUP.AUTO,
-      type: 'url-test',
-      url: 'https://cp.cloudflare.com/generate_204',
-      interval: 300,
-      tolerance: 50,
-      proxies: safeProxies,
-    },
-    ...regionGroups,
-    {
-      name: GROUP.DIRECT,
-      type: 'select',
-      proxies: ['DIRECT'],
-    },
     {
       name: GROUP.MANUAL,
       type: 'select',
@@ -277,86 +262,14 @@ export function buildProxyGroups(regions, safeProxies, features, logger = null) 
     },
   ];
 
-  // REJECT comes first so ads are blocked by default; users can switch to DIRECT.
-  if (features?.proxyGroups?.adBlock) {
+  function addService(name, first) {
     groups.push({
-      name: GROUP.ADBLOCK,
+      name,
       type: 'select',
-      proxies: ['REJECT', 'DIRECT'],
+      proxies: [first, GROUP.MANUAL, ...allProxies, ...safeProxies],
     });
   }
 
-  // Social and common services.
-  if (features?.proxyGroups?.social) {
-    const socialGroups = [
-      GROUP.IM,
-      GROUP.SOCIAL,
-      GROUP.MEDIA,
-      GROUP.ECOMMERCE,
-      GROUP.GOOGLE,
-    ];
-    for (const name of socialGroups) {
-      groups.push({
-        name,
-        type: 'select',
-        proxies: [GROUP.AUTO, GROUP.MANUAL, ...allProxies, ...safeProxies],
-      });
-    }
-
-    groups.push({
-      name: GROUP.SPEEDTEST,
-      type: 'select',
-      proxies: [GROUP.DIRECT, GROUP.MANUAL, ...allProxies, ...safeProxies],
-    });
-
-    groups.push({
-      name: GROUP.TIKTOK,
-      type: 'select',
-      proxies: buildOrderedProxyChoices(
-        regionGroups,
-        ['us', 'sg', 'jp', 'tw'],
-        safeProxies
-      ),
-    });
-
-    groups.push({
-      name: GROUP.GITHUB,
-      type: 'select',
-      proxies: [
-        GROUP.AUTO,
-        GROUP.MANUAL,
-        ...allProxies,
-        ...safeProxies,
-        GROUP.DIRECT,
-      ],
-    });
-
-    groups.push({
-      name: GROUP.APPLE,
-      type: 'select',
-      proxies: [
-        GROUP.DIRECT,
-        GROUP.AUTO,
-        GROUP.MANUAL,
-        ...allProxies,
-        ...safeProxies,
-      ],
-    });
-
-    groups.push({
-      name: GROUP.MICROSOFT,
-      type: 'select',
-      proxies: [
-        GROUP.DIRECT,
-        GROUP.AUTO,
-        GROUP.MANUAL,
-        ...allProxies,
-        ...safeProxies,
-      ],
-    });
-  }
-
-  // AI services default to US, then nearby workable regions.
   if (features?.proxyGroups?.ai) {
     const aiProxies = buildOrderedProxyChoices(
       regionGroups,
@@ -371,7 +284,33 @@ export function buildProxyGroups(regions, safeProxies, features, logger = null) 
     });
   }
 
-  // Special services.
+  if (features?.proxyGroups?.social) {
+    addService(GROUP.GOOGLE, GROUP.AUTO);
+    groups.push({
+      name: GROUP.GITHUB,
+      type: 'select',
+      proxies: [
+        GROUP.AUTO,
+        GROUP.MANUAL,
+        ...allProxies,
+        ...safeProxies,
+        GROUP.DIRECT,
+      ],
+    });
+
+    addService(GROUP.IM, GROUP.AUTO);
+    addService(GROUP.SOCIAL, GROUP.AUTO);
+    groups.push({
+      name: GROUP.TIKTOK,
+      type: 'select',
+      proxies: buildOrderedProxyChoices(
+        regionGroups,
+        ['us', 'sg', 'jp', 'tw'],
+        safeProxies
+      ),
+    });
+  }
+
   if (features?.proxyGroups?.special) {
     groups.push({
       name: GROUP.TALKATONE,
@@ -383,25 +322,19 @@ export function buildProxyGroups(regions, safeProxies, features, logger = null) 
         ...safeProxies,
       ].filter(Boolean),
     });
-
-    const directFirstSpecial = [GROUP.ONEDRIVE, GROUP.PAYPAL];
-    for (const name of directFirstSpecial) {
-      groups.push({
-        name,
-        type: 'select',
-        proxies: [GROUP.DIRECT, GROUP.MANUAL, ...allProxies, ...safeProxies],
-      });
-    }
-
-    groups.push({
-      name: GROUP.PT,
-      type: 'select',
-      proxies: [GROUP.DIRECT, GROUP.MANUAL, ...allProxies, ...safeProxies],
-    });
   }
 
-  // Streaming services.
   if (features?.proxyGroups?.streaming) {
+    groups.push({
+      name: GROUP.YOUTUBE,
+      type: 'select',
+      proxies: buildOrderedProxyChoices(
+        regionGroups,
+        ['hk', 'jp', 'sg', 'tw'],
+        safeProxies
+      ),
+    });
+
     const asianStreaming = [GROUP.NETFLIX, GROUP.DISNEY, GROUP.SPOTIFY, GROUP.EMBY];
     for (const name of asianStreaming) {
       groups.push({
@@ -418,16 +351,6 @@ export function buildProxyGroups(regions, safeProxies, features, logger = null) 
       });
     }
 
-    groups.push({
-      name: GROUP.YOUTUBE,
-      type: 'select',
-      proxies: buildOrderedProxyChoices(
-        regionGroups,
-        ['hk', 'jp', 'sg', 'tw'],
-        safeProxies
-      ),
-    });
-
     // HBO and Prime Video generally need US nodes.
     const usStreaming = [GROUP.HBO, GROUP.PRIMEVIDEO];
     for (const name of usStreaming) {
@@ -443,17 +366,48 @@ export function buildProxyGroups(regions, safeProxies, features, logger = null) 
       });
     }
 
-    groups.push({
-      name: GROUP.APPLETV,
-      type: 'select',
-      proxies: [GROUP.DIRECT, GROUP.MANUAL, ...allProxies, ...safeProxies],
-    });
+    addService(GROUP.APPLETV, GROUP.DIRECT);
 
     groups.push({
       name: GROUP.BAHAMUT,
       type: 'select',
       proxies: [GROUP.TW, GROUP.DIRECT, GROUP.MANUAL].filter(Boolean),
     });
+  }
+
+  if (features?.proxyGroups?.social) {
+    addService(GROUP.MEDIA, GROUP.AUTO);
+    groups.push({
+      name: GROUP.APPLE,
+      type: 'select',
+      proxies: [
+        GROUP.DIRECT,
+        GROUP.AUTO,
+        GROUP.MANUAL,
+        ...allProxies,
+        ...safeProxies,
+      ],
+    });
+    groups.push({
+      name: GROUP.MICROSOFT,
+      type: 'select',
+      proxies: [
+        GROUP.DIRECT,
+        GROUP.AUTO,
+        GROUP.MANUAL,
+        ...allProxies,
+        ...safeProxies,
+      ],
+    });
+  }
+  if (features?.proxyGroups?.special) {
+    addService(GROUP.ONEDRIVE, GROUP.DIRECT);
+  }
+  if (features?.proxyGroups?.social) {
+    addService(GROUP.ECOMMERCE, GROUP.AUTO);
+  }
+  if (features?.proxyGroups?.special) {
+    addService(GROUP.PAYPAL, GROUP.DIRECT);
   }
 
   // Gaming.
@@ -474,6 +428,20 @@ export function buildProxyGroups(regions, safeProxies, features, logger = null) 
     }
   }
 
+  if (features?.proxyGroups?.special) {
+    addService(GROUP.PT, GROUP.DIRECT);
+  }
+  if (features?.proxyGroups?.social) {
+    addService(GROUP.SPEEDTEST, GROUP.DIRECT);
+  }
+  if (features?.proxyGroups?.adBlock) {
+    groups.push({
+      name: GROUP.ADBLOCK,
+      type: 'select',
+      proxies: ['REJECT', 'DIRECT'],
+    });
+  }
+
   // Final fallback and non-standard ports.
   groups.push({
     name: GROUP.CATCH_ALL,
@@ -485,6 +453,16 @@ export function buildProxyGroups(regions, safeProxies, features, logger = null) 
     type: 'select',
     proxies: [GROUP.DIRECT, GROUP.CATCH_ALL],
   });
+
+  groups.push({ name: GROUP.DIRECT, type: 'select', proxies: ['DIRECT'] });
+  groups.push({
+    name: GROUP.AUTO,
+    type: 'url-test',
+    url: 'https://cp.cloudflare.com/generate_204',
+    interval: 300,
+    tolerance: 50,
+    proxies: safeProxies,
+  }, ...regionGroups);
 
   const missingRegionGroupNames = Object.values(REGION_GROUP_MAP).filter(name => (
     !regionGroups.some(group => group.name === name)
