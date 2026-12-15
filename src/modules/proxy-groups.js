@@ -128,8 +128,9 @@ function getAvailableRegionGroupNames(regionGroups) {
     .filter(Boolean);
 }
 
-function buildOrderedProxyChoices(regionGroups, preferredRegions, safeProxies) {
-  const availableRegionNames = getAvailableRegionGroupNames(regionGroups);
+function buildOrderedProxyChoices(
+  availableRegionNames, preferredRegions, safeProxies
+) {
   const preferredNames = preferredRegions
     .map(region => REGION_GROUP_MAP[region])
     .filter(name => availableRegionNames.indexOf(name) !== -1);
@@ -252,6 +253,7 @@ export function buildProxyGroups(regions, safeProxies, features, logger = null) 
     pruneEmptyRegions
   );
   const regionGroups = filterRegionGroups(rawRegionGroups, prunedRegionGroupNames);
+  const availableRegionNames = getAvailableRegionGroupNames(regionGroups);
   const allProxies = buildAllRegionProxies(features, regionGroups);
 
   const groups = [
@@ -270,12 +272,9 @@ export function buildProxyGroups(regions, safeProxies, features, logger = null) 
     });
   }
 
+  const aiProxies = features?.proxyGroups?.ai || features?.proxyGroups?.social ?
+    buildOrderedProxyChoices(availableRegionNames, ['us', 'sg', 'jp', 'tw'], safeProxies) : null;
   if (features?.proxyGroups?.ai) {
-    const aiProxies = buildOrderedProxyChoices(
-      regionGroups,
-      ['us', 'sg', 'jp', 'tw'],
-      safeProxies
-    );
     groups.push({ name: GROUP.AI, type: 'select', proxies: aiProxies });
     groups.push({
       name: GROUP.AI_CN,
@@ -300,78 +299,45 @@ export function buildProxyGroups(regions, safeProxies, features, logger = null) 
 
     addService(GROUP.IM, GROUP.AUTO);
     addService(GROUP.SOCIAL, GROUP.AUTO);
-    groups.push({
-      name: GROUP.TIKTOK,
-      type: 'select',
-      proxies: buildOrderedProxyChoices(
-        regionGroups,
-        ['us', 'sg', 'jp', 'tw'],
-        safeProxies
-      ),
-    });
+    groups.push({ name: GROUP.TIKTOK, type: 'select', proxies: aiProxies });
   }
 
+  const usProxies = features?.proxyGroups?.special || features?.proxyGroups?.streaming ?
+    buildOrderedProxyChoices(availableRegionNames, ['us'], safeProxies) : null;
   if (features?.proxyGroups?.special) {
-    groups.push({
-      name: GROUP.TALKATONE,
-      type: 'select',
-      proxies: [
-        GROUP.US,
-        GROUP.MANUAL,
-        ...allProxies,
-        ...safeProxies,
-      ].filter(Boolean),
-    });
+    groups.push({ name: GROUP.TALKATONE, type: 'select', proxies: usProxies });
   }
 
   if (features?.proxyGroups?.streaming) {
+    const autoStreamingProxies = [
+      GROUP.AUTO, GROUP.MANUAL, ...availableRegionNames, ...safeProxies,
+    ];
     groups.push({
-      name: GROUP.YOUTUBE,
-      type: 'select',
-      proxies: buildOrderedProxyChoices(
-        regionGroups,
-        ['hk', 'jp', 'sg', 'tw'],
-        safeProxies
-      ),
+      name: GROUP.YOUTUBE, type: 'select', proxies: autoStreamingProxies,
     });
 
-    const asianStreaming = [GROUP.NETFLIX, GROUP.DISNEY, GROUP.SPOTIFY, GROUP.EMBY];
+    const asianProxies = buildOrderedProxyChoices(
+      availableRegionNames, ['hk', 'sg', 'tw'], safeProxies
+    );
+    const asianStreaming = [GROUP.NETFLIX, GROUP.DISNEY, GROUP.SPOTIFY];
     for (const name of asianStreaming) {
-      groups.push({
-        name,
-        type: 'select',
-        proxies: [
-          GROUP.HK,
-          GROUP.SG,
-          GROUP.TW,
-          GROUP.MANUAL,
-          ...allProxies,
-          ...safeProxies,
-        ].filter(Boolean),
-      });
+      groups.push({ name, type: 'select', proxies: asianProxies });
     }
+    groups.push({
+      name: GROUP.EMBY, type: 'select', proxies: autoStreamingProxies,
+    });
 
-    // HBO and Prime Video generally need US nodes.
     const usStreaming = [GROUP.HBO, GROUP.PRIMEVIDEO];
     for (const name of usStreaming) {
-      groups.push({
-        name,
-        type: 'select',
-        proxies: [
-          GROUP.US,
-          GROUP.MANUAL,
-          ...allProxies,
-          ...safeProxies,
-        ].filter(Boolean),
-      });
+      groups.push({ name, type: 'select', proxies: usProxies });
     }
-
     addService(GROUP.APPLETV, GROUP.DIRECT);
 
     groups.push({
       name: GROUP.BAHAMUT,
       type: 'select',
-      proxies: [GROUP.TW, GROUP.DIRECT, GROUP.MANUAL].filter(Boolean),
+      proxies: availableRegionNames.includes(GROUP.TW) ?
+        [GROUP.TW, GROUP.DIRECT, GROUP.MANUAL] : [GROUP.MANUAL, GROUP.DIRECT],
     });
   }
 
@@ -412,19 +378,12 @@ export function buildProxyGroups(regions, safeProxies, features, logger = null) 
 
   // Gaming.
   if (features?.proxyGroups?.gaming) {
+    const gamingProxies = [
+      GROUP.AUTO, GROUP.DIRECT, GROUP.MANUAL, ...availableRegionNames, ...safeProxies,
+    ];
     const gamingGroups = [GROUP.GAMING, GROUP.STEAM];
     for (const name of gamingGroups) {
-      groups.push({
-        name,
-        type: 'select',
-        proxies: [
-          GROUP.HK,
-          GROUP.DIRECT,
-          GROUP.MANUAL,
-          ...allProxies,
-          ...safeProxies,
-        ].filter(Boolean),
-      });
+      groups.push({ name, type: 'select', proxies: gamingProxies });
     }
   }
 

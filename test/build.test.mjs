@@ -75,6 +75,17 @@ test('built bundles generate sound, platform-correct configs in a vm', () => {
     const processRules = rules.filter(rule => rule.startsWith('PROCESS-NAME,'));
 
     assert.deepEqual(collectConfigProblems(config), [], name);
+    const social = preset === 'default' || preset === 'full';
+    const googleCn = social ? GROUP.GOOGLE :
+      preset === 'ai' ? GROUP.STABLE : GROUP.MANUAL;
+    assert.deepEqual(rules.filter(rule => rule.startsWith('GEOSITE,google-cn,')),
+      [`GEOSITE,google-cn,${googleCn}`], name);
+    assert.deepEqual(rules.filter(rule => rule.startsWith('GEOSITE,googlefcm,')),
+      social ? [`GEOSITE,googlefcm,${GROUP.GOOGLE}`] : [], name);
+    if (preset !== 'ai') {
+      const youtube = config['proxy-groups'].find(group => group.name === GROUP.YOUTUBE);
+      assert.equal(youtube.proxies[0], GROUP.AUTO, name);
+    }
     assert.equal(config.tun['strict-route'], false, `${name}: strict-route`);
     assert.ok(config.tun['route-exclude-address'].includes('100.64.0.0/10'), `${name}: exclude`);
     assert.equal(config.secret, undefined, `${name}: secret`);

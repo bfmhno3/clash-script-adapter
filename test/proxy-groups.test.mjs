@@ -180,21 +180,16 @@ describe('buildProxyGroups', () => {
     assert.ok(!ai.proxies.includes(GROUP.SG));
   });
 
-  it('YouTube defaults to Hong Kong then Japan', () => {
+  it('YouTube defaults to global testing and offers real regions', () => {
     const groups = buildProxyGroups(REGIONS_MAP, ['proxy1'], ALL_FEATURES_ON);
     const youtube = groups.find(g => g.name === GROUP.YOUTUBE);
 
-    assert.deepEqual(youtube.proxies.slice(0, 6), [
-      GROUP.HK,
-      GROUP.JP,
-      GROUP.SG,
-      GROUP.TW,
-      GROUP.MANUAL,
-      GROUP.AUTO,
-    ]);
+    assert.deepEqual(youtube.proxies.slice(0, 2), [GROUP.AUTO, GROUP.MANUAL]);
+    assert.ok(youtube.proxies.includes(GROUP.HK));
+    assert.ok(youtube.proxies.includes(GROUP.JP));
   });
 
-  it('YouTube skips unavailable preferred regions', () => {
+  it('YouTube omits regions with only DIRECT', () => {
     const groups = buildProxyGroups({
       ...REGIONS_MAP,
       hk: ['DIRECT'],
@@ -203,13 +198,9 @@ describe('buildProxyGroups', () => {
     }, ['JP01', 'SG01'], ALL_FEATURES_ON);
     const youtube = groups.find(g => g.name === GROUP.YOUTUBE);
 
-    assert.deepEqual(youtube.proxies.slice(0, 5), [
-      GROUP.JP,
-      GROUP.SG,
-      GROUP.TW,
-      GROUP.MANUAL,
-      GROUP.AUTO,
-    ]);
+    assert.deepEqual(youtube.proxies.slice(0, 2), [GROUP.AUTO, GROUP.MANUAL]);
+    assert.ok(youtube.proxies.includes(GROUP.JP));
+    assert.ok(youtube.proxies.includes(GROUP.SG));
     assert.ok(!youtube.proxies.includes(GROUP.HK));
   });
 
@@ -435,7 +426,7 @@ describe('buildProxyGroups with the lite region set', () => {
       assert.equal(group.proxies.includes(GROUP.TW), false, `${group.name} -> TW`);
     }
     const bahamut = groups.find(group => group.name === GROUP.BAHAMUT);
-    assert.deepEqual(bahamut.proxies, [GROUP.DIRECT, GROUP.MANUAL]);
+    assert.deepEqual(bahamut.proxies, [GROUP.MANUAL, GROUP.DIRECT]);
   });
 });
 

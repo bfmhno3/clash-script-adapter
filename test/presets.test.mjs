@@ -270,6 +270,64 @@ describe('preset/ai', () => {
 });
 
 describe('all presets', () => {
+  function choices(main, nodes) {
+    const groups = main(mockConfig(nodes), 'Profile')['proxy-groups'];
+    return Object.fromEntries(groups.map(group => [group.name, group.proxies]));
+  }
+
+  it('skips empty preferred regions with a Japan-only subscription', () => {
+    for (const main of [liteMain, defaultMain, fullMain]) {
+      const byName = choices(main, ['JP01']);
+      for (const name of [GROUP.YOUTUBE, GROUP.EMBY]) {
+        assert.equal(byName[name][0], GROUP.AUTO, name);
+      }
+      for (const name of [GROUP.NETFLIX, GROUP.DISNEY, GROUP.SPOTIFY,
+        GROUP.HBO, GROUP.PRIMEVIDEO, GROUP.BAHAMUT]) {
+        assert.equal(byName[name][0], GROUP.MANUAL, name);
+      }
+      if (main !== liteMain) {
+        assert.equal(byName[GROUP.GAMING][0], GROUP.AUTO);
+        assert.equal(byName[GROUP.STEAM][0], GROUP.AUTO);
+        assert.equal(byName[GROUP.AI][0], GROUP.JP);
+        assert.equal(byName[GROUP.TIKTOK][0], GROUP.JP);
+      }
+      if (main === fullMain) {
+        assert.equal(byName[GROUP.TALKATONE][0], GROUP.MANUAL);
+      }
+    }
+  });
+
+  it('prefers Singapore then Taiwan when Hong Kong is empty', () => {
+    const byName = choices(defaultMain, ['SG01', 'TW01']);
+    for (const name of [GROUP.NETFLIX, GROUP.DISNEY, GROUP.SPOTIFY]) {
+      assert.deepEqual(byName[name].slice(0, 3), [GROUP.SG, GROUP.TW, GROUP.MANUAL]);
+    }
+    assert.equal(byName[GROUP.BAHAMUT][0], GROUP.TW);
+  });
+
+  it('keeps global testing independent of available preferred regions', () => {
+    const byName = choices(fullMain, ['HK01', 'US01', 'JP01', 'SG01', 'TW01']);
+    for (const name of [GROUP.YOUTUBE, GROUP.EMBY, GROUP.GAMING, GROUP.STEAM, GROUP.CATCH_ALL]) {
+      assert.equal(byName[name][0], GROUP.AUTO, name);
+    }
+    for (const name of [GROUP.GAMING, GROUP.STEAM]) {
+      assert.ok(byName[name].includes(GROUP.DIRECT));
+    }
+    for (const name of [GROUP.HBO, GROUP.PRIMEVIDEO, GROUP.TALKATONE, GROUP.AI, GROUP.TIKTOK]) {
+      assert.equal(byName[name][0], GROUP.US, name);
+    }
+    assert.equal(byName[GROUP.SPOTIFY][0], GROUP.HK);
+    assert.equal(byName[GROUP.APPLETV][0], GROUP.DIRECT);
+  });
+
+  it('falls back through Manual and Auto when full has no nodes', () => {
+    const groups = fullMain(mockConfig([]), 'Profile')['proxy-groups'];
+    const tests = groups.filter(group => group.type === 'url-test');
+    assert.deepEqual(tests.map(group => group.name), [GROUP.AUTO]);
+    assert.deepEqual(tests[0].proxies, ['DIRECT']);
+    assert.equal(groups.find(g => g.name === GROUP.MANUAL).proxies[0], GROUP.AUTO);
+    assert.equal(groups.find(g => g.name === GROUP.BAHAMUT).proxies[0], GROUP.MANUAL);
+  });
   it('lists service selectors before global and regional speed tests', () => {
     const common = [GROUP.MANUAL, GROUP.AI, GROUP.AI_CN, GROUP.GOOGLE, GROUP.GITHUB];
     const core = [GROUP.AUTO, GROUP.HK, GROUP.US, GROUP.JP];
