@@ -56,7 +56,7 @@ for (const [name, features] of Object.entries(presets)) {
     const ai = stable ? GROUP.STABLE : GROUP.AI;
     const fallback = 'MATCH,' + (stable ? GROUP.STABLE : GROUP.CATCH_ALL);
     const viaCustom = `${customProxy},${proxy}`;
-    const viaGoogleCn = `${googleCn},${proxy}`;
+    const viaGoogleCn = `${googleCn},${social ? GROUP.GOOGLE : proxy}`;
     const youtube = ['GEOSITE,youtube', googleCn, google, media, gfw];
 
     function sample(host, conditions, expected) {
@@ -80,7 +80,7 @@ for (const [name, features] of Object.entries(presets)) {
     sample('gemini.gstatic.com', [customProxy, 'GEOSITE,google-gemini', overseasAi, google, gfw],
       name === 'lite' ? viaCustom : 'GEOSITE,google-gemini,' + ai);
     sample('mtalk.google.com TCP 5228', [customProxy, 'GEOSITE,googlefcm', google, gfw, nonStandard],
-      social ? 'GEOSITE,googlefcm,' + GROUP.FCM : viaCustom);
+      social ? 'GEOSITE,googlefcm,' + GROUP.GOOGLE : viaCustom);
     sample('onedrive.live.com', [customProxy, 'GEOSITE,onedrive', microsoft, gfw],
       name === 'full' ? 'GEOSITE,onedrive,' + GROUP.ONEDRIVE : viaCustom);
     sample('audio-ak-spotify-com.akamaized.net', [customDirect, 'GEOSITE,spotify', media],
@@ -90,6 +90,8 @@ for (const [name, features] of Object.entries(presets)) {
     sample('adservice.google.com', [googleCn, google, gfw, 'GEOSITE,category-ads-all'],
       social ? 'GEOSITE,category-ads-all,' + GROUP.ADBLOCK : viaGoogleCn);
     sample('dl.google.com', [googleCn, google, gfw], viaGoogleCn);
+    sample('synthetic Custom Proxy and Google CN overlap',
+      [customProxy, googleCn, google], viaCustom);
     sample('redirector.c.youtubeeducation.com TCP 443', youtube,
       stable ? viaGoogleCn : 'GEOSITE,youtube,' + GROUP.YOUTUBE);
     sample('redirector.c.youtubeeducation.com UDP 443', [...youtube, quic],
@@ -204,7 +206,7 @@ describe('buildRules', () => {
   it('proxies google-cn before the China direct fallback', () => {
     for (const [features, target] of [
       [ALL_OFF, GROUP.MANUAL],
-      [ALL_ON, GROUP.MANUAL],
+      [ALL_ON, GROUP.GOOGLE],
       [{rules: {stableEgress: true}}, GROUP.STABLE],
     ]) {
       const rules = buildRules(features);

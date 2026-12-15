@@ -11,7 +11,7 @@ describe('GROUP constants', () => {
       'OTHER', 'HOME', 'LOW',
       'IM', 'SOCIAL', 'TALKATONE', 'GITHUB', 'AI', 'AI_CN',
       'TIKTOK', 'YOUTUBE', 'NETFLIX', 'DISNEY', 'HBO', 'PRIMEVIDEO', 'APPLETV',
-      'EMBY', 'SPOTIFY', 'BAHAMUT', 'MEDIA', 'ECOMMERCE', 'FCM', 'GOOGLE', 'APPLE',
+      'EMBY', 'SPOTIFY', 'BAHAMUT', 'MEDIA', 'ECOMMERCE', 'GOOGLE', 'APPLE',
       'MICROSOFT', 'ONEDRIVE', 'PAYPAL', 'GAMING', 'STEAM', 'PT', 'SPEEDTEST',
     ];
     for (const key of expected) {

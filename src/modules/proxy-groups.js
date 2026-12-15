@@ -43,7 +43,6 @@ export const GROUP = {
   BAHAMUT: '📺 Bahamut',
   MEDIA: '🌎 Global Media',
   ECOMMERCE: '🛒 E-Commerce',
-  FCM: '📢 Google FCM',
   GOOGLE: '🇬 Google Services',
   APPLE: '🍎 Apple Services',
   MICROSOFT: 'Ⓜ️ Microsoft Services',
@@ -294,7 +293,6 @@ export function buildProxyGroups(regions, safeProxies, features, logger = null) 
       GROUP.SOCIAL,
       GROUP.MEDIA,
       GROUP.ECOMMERCE,
-      GROUP.FCM,
       GROUP.GOOGLE,
     ];
     for (const name of socialGroups) {

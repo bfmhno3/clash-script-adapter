@@ -20,13 +20,13 @@ function buildBasicRules(features, processRules, directTarget) {
   ];
 }
 
-function buildCustomRules(proxyTarget, directTarget) {
+function buildCustomRules(proxyTarget, directTarget, googleCnTarget) {
   return [
     'RULE-SET,Custom_Direct_Domain,' + directTarget,
     'RULE-SET,Custom_Direct_IP,' + directTarget + ',no-resolve',
     'RULE-SET,Custom_Proxy_Domain,' + proxyTarget,
     'RULE-SET,Custom_Proxy_IP,' + proxyTarget + ',no-resolve',
-    'GEOSITE,google-cn,' + proxyTarget,
+    'GEOSITE,google-cn,' + googleCnTarget,
   ];
 }
 
@@ -61,7 +61,7 @@ function buildAiRules(proxyTarget) {
 const SOCIAL_SERVICE_RULES = [
   'GEOSITE,github,' + GROUP.GITHUB,
   'GEOSITE,category-speedtest,' + GROUP.SPEEDTEST,
-  'GEOSITE,googlefcm,' + GROUP.FCM,
+  'GEOSITE,googlefcm,' + GROUP.GOOGLE,
   'GEOSITE,tiktok,' + GROUP.TIKTOK,
 ];
 
@@ -134,7 +134,7 @@ function buildStableRules(features, processRules, udpRules) {
     'DOMAIN-SUFFIX,openai.azure.com,' + GROUP.STABLE,
     'DOMAIN-SUFFIX,cognitiveservices.azure.com,' + GROUP.STABLE,
     'GEOSITE,github,' + GROUP.GITHUB,
-    ...buildCustomRules(GROUP.STABLE, 'DIRECT'),
+    ...buildCustomRules(GROUP.STABLE, 'DIRECT', GROUP.STABLE),
     'GEOSITE,apple,' + GROUP.APPLE,
     'GEOSITE,microsoft,' + GROUP.MICROSOFT,
     ...udpRules,
@@ -184,7 +184,11 @@ export function buildRules(features, platform, logger = null) {
     ...(features.rules.special ? SPECIAL_RULES : []),
     ...(features.rules.gaming ? GAMING_RULES : []),
     ...(features.rules.social ? SOCIAL_SERVICE_RULES : []),
-    ...buildCustomRules(GROUP.MANUAL, GROUP.DIRECT),
+    ...buildCustomRules(
+      GROUP.MANUAL,
+      GROUP.DIRECT,
+      features.rules.social ? GROUP.GOOGLE : GROUP.MANUAL
+    ),
     ...(features.rules.social ? SOCIAL_RULES : []),
     ...udpRules,
     NON_STANDARD_PORT_RULE,
