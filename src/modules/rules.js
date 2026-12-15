@@ -1,4 +1,4 @@
-import { GROUP } from './proxy-groups.js';
+import { GROUP } from './outbounds/names.js';
 
 // ====== Basic rules (always included) ======
 function buildBasicRules(features, processRules, directTarget) {

@@ -6,7 +6,8 @@ import { features as defaultFeatures } from '../src/features/default.js';
 import { features as fullFeatures } from '../src/features/full.js';
 import { features as aiFeatures } from '../src/features/ai.js';
 import { buildRules } from '../src/modules/rules.js';
-import { GROUP, buildProxyGroups } from '../src/modules/proxy-groups.js';
+import { buildProxyGroups } from '../src/modules/proxy-groups.js';
+import { GROUP } from '../src/modules/outbounds/names.js';
 import { getRuleTarget } from './helpers/config-integrity.mjs';
 
 // Known overlaps only: GeoSite 58e9d88 (full export 7f884e9), Custom f037659.
@@ -415,7 +416,7 @@ describe('buildRules stable egress', () => {
   it('targets the builtin DIRECT outbound instead of a Direct group', () => {
     const rules = buildRules(STABLE);
 
-    assert.ok(!rules.some(rule => rule.includes(GROUP.DIRECT)));
+    assert.ok(!rules.some(rule => rule.split(',').includes(GROUP.DIRECT)));
     assert.ok(rules.some(rule => rule.endsWith(',DIRECT')));
   });
 

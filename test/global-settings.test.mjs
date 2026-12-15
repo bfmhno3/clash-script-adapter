@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 import { buildGlobalSettings, buildRuleProviders } from '../src/modules/global-settings.js';
-import { GROUP } from '../src/modules/proxy-groups.js';
+import { GROUP } from '../src/modules/outbounds/names.js';
 import { main as fullMain } from '../src/presets/full.js';
 
 function getRuleSetProviderNames(rules) {

@@ -5,7 +5,7 @@ import { main as fullMain } from '../src/presets/full.js';
 import { main as defaultMain } from '../src/presets/default.js';
 import { main as liteMain } from '../src/presets/lite.js';
 import { main as aiMain } from '../src/presets/ai.js';
-import { GROUP } from '../src/modules/proxy-groups.js';
+import { GROUP } from '../src/modules/outbounds/names.js';
 
 function mockProxy(name) {
   return {

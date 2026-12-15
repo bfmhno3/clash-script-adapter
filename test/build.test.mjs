@@ -8,7 +8,7 @@ import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 
 import { PLATFORM_TARGETS } from '../src/modules/platform.js';
-import { GROUP } from '../src/modules/proxy-groups.js';
+import { GROUP } from '../src/modules/outbounds/names.js';
 import { buildIntegrityFixture, collectConfigProblems } from './helpers/config-integrity.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -134,7 +134,7 @@ test('built bundles generate sound, platform-correct configs in a vm', () => {
       assert.ok(rules.includes(`RULE-SET,Project_AI_CN_Domain,${GROUP.AI_CN}`), name);
       const choices = config['proxy-groups'].find(group => group.name === overseas).proxies;
       assert.deepEqual(aiCn, {
-        name: '🇨🇳 AI-CN', type: 'select', proxies: ['DIRECT', overseas, ...choices],
+        name: GROUP.AI_CN, type: 'select', proxies: ['DIRECT', overseas, ...choices],
       }, name);
       assert.ok(rules.includes(`GEOSITE,category-ai-cn,${GROUP.AI_CN}`), name);
       assert.ok(rules.includes(`AND,((GEOSITE,category-ai-!cn),(GEOSITE,cn)),${GROUP.AI_CN}`), name);

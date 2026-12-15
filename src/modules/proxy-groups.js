@@ -1,78 +1,4 @@
-// Shared group names used by proxy-groups.js and rules.js.
-export const GROUP = {
-  AUTO: '♻️ Auto Select',
-  MANUAL: '🚀 Manual Select',
-  DIRECT: '🎯 Direct',
-  STABLE: '🔒 Fixed Exit',
-  ADBLOCK: '🛑 Ad Block',
-  CATCH_ALL: '🐟 Final',
-  NON_STD: '🔀 Non-Standard Ports',
-  // Regional groups
-  HK: '🇭🇰 Hong Kong',
-  US: '🇺🇸 United States',
-  JP: '🇯🇵 Japan',
-  SG: '🇸🇬 Singapore',
-  TW: '🇼🇸 Taiwan',
-  KR: '🇰🇷 South Korea',
-  CA: '🇨🇦 Canada',
-  GB: '🇬🇧 United Kingdom',
-  FR: '🇫🇷 France',
-  DE: '🇩🇪 Germany',
-  NL: '🇳🇱 Netherlands',
-  TR: '🇹🇷 Turkey',
-  RU: '🇷🇺 Russia',
-  OTHER: '🌐 Other Regions',
-  HOME: '🏠 Residential',
-  LOW: '🐢 Low Rate',
-  // Service groups
-  IM: '💬 Instant Messaging',
-  SOCIAL: '🌐 Social Media',
-  TALKATONE: '📞 Talkatone',
-  GITHUB: '🚀 GitHub',
-  AI: '🤖 AI Services',
-  AI_CN: '🇨🇳 AI-CN',
-  TIKTOK: '🎶 TikTok',
-  YOUTUBE: '📹 YouTube',
-  NETFLIX: '🎥 Netflix',
-  DISNEY: '🎥 DisneyPlus',
-  HBO: '🎥 HBO',
-  PRIMEVIDEO: '🎥 PrimeVideo',
-  APPLETV: '🎥 AppleTV+',
-  EMBY: '🎥 Emby',
-  SPOTIFY: '🎻 Spotify',
-  BAHAMUT: '📺 Bahamut',
-  MEDIA: '🌎 Global Media',
-  ECOMMERCE: '🛒 E-Commerce',
-  GOOGLE: '🇬 Google Services',
-  APPLE: '🍎 Apple Services',
-  MICROSOFT: 'Ⓜ️ Microsoft Services',
-  ONEDRIVE: '💾 OneDrive',
-  PAYPAL: '💳 PayPal',
-  GAMING: '🎮 Gaming',
-  STEAM: '🎮 Steam',
-  PT: '⏬ PT Sites',
-  SPEEDTEST: '🚀 Speedtest',
-};
-
-// Region code to group name mapping.
-const REGION_GROUP_MAP = {
-  hk: GROUP.HK,
-  us: GROUP.US,
-  jp: GROUP.JP,
-  sg: GROUP.SG,
-  tw: GROUP.TW,
-  kr: GROUP.KR,
-  ca: GROUP.CA,
-  gb: GROUP.GB,
-  fr: GROUP.FR,
-  de: GROUP.DE,
-  nl: GROUP.NL,
-  tr: GROUP.TR,
-  ru: GROUP.RU,
-  other: GROUP.OTHER,
-  home: GROUP.HOME,
-  low: GROUP.LOW,
-};
+import { GROUP, REGION_GROUP } from './outbounds/names.js';
 
 // Build every enabled regional group reference.
 function buildAllRegionProxies(features, activeRegionGroups = null) {
@@ -89,7 +15,7 @@ function buildAllRegionProxies(features, activeRegionGroups = null) {
     ...(regions.extended || []),
     ...(regions.special || []),
   ];
-  return [GROUP.AUTO, ...all.map(r => REGION_GROUP_MAP[r]).filter(Boolean)];
+  return [GROUP.AUTO, ...all.map(r => REGION_GROUP[r]).filter(Boolean)];
 }
 
 // Build regional url-test groups from features.regions.
@@ -102,7 +28,7 @@ function buildRegionGroups(regionsMap, features) {
   ];
 
   return allRegionKeys.filter(Boolean).map(key => ({
-    name: REGION_GROUP_MAP[key],
+    name: REGION_GROUP[key],
     type: 'url-test',
     url: 'https://cp.cloudflare.com/generate_204',
     interval: 300,
@@ -132,7 +58,7 @@ function buildOrderedProxyChoices(
   availableRegionNames, preferredRegions, safeProxies
 ) {
   const preferredNames = preferredRegions
-    .map(region => REGION_GROUP_MAP[region])
+    .map(region => REGION_GROUP[region])
     .filter(name => availableRegionNames.indexOf(name) !== -1);
   const remainingNames = availableRegionNames.filter(name => (
     preferredNames.indexOf(name) === -1
@@ -423,7 +349,7 @@ export function buildProxyGroups(regions, safeProxies, features, logger = null) 
     proxies: safeProxies,
   }, ...regionGroups);
 
-  const missingRegionGroupNames = Object.values(REGION_GROUP_MAP).filter(name => (
+  const missingRegionGroupNames = Object.values(REGION_GROUP).filter(name => (
     !regionGroups.some(group => group.name === name)
   ));
   const prunedGroups = groups.map(group => ({

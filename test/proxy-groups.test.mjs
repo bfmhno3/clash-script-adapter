@@ -1,7 +1,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { GROUP, buildProxyGroups } from '../src/modules/proxy-groups.js';
+import { buildProxyGroups } from '../src/modules/proxy-groups.js';
+import { GROUP } from '../src/modules/outbounds/names.js';
 
 describe('GROUP constants', () => {
   it('contains all expected group names', () => {
