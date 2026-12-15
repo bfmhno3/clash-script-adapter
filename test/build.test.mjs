@@ -54,6 +54,10 @@ test('preset builds remove disabled feature branches', () => {
   assert.equal(hasGeosite(ai, 'apple-intelligence'), true, 'ai: stable AI rule stays');
   assert.equal(hasGeosite(ai, 'netflix'), false, 'ai: streaming rules');
   assert.equal(hasGeosite(ai, 'steam'), false, 'ai: gaming rules');
+  assert.equal(hasGeosite(lite, 'nvidia'), false, 'lite: NVIDIA group rules');
+  assert.equal(hasGeosite(defaultBuild, 'nvidia'), true, 'default: NVIDIA group rules');
+  assert.equal(hasGeosite(ai, 'nvidia'), false, 'ai: NVIDIA group rules');
+  assert.equal(lite.includes('download.nvidia.com'), true, 'lite: NVIDIA downloads direct');
 });
 
 test('build emits every preset for the generic and each platform target', () => {

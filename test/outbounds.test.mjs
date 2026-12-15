@@ -23,7 +23,7 @@ describe('GROUP constants', () => {
       'IM', 'SOCIAL', 'TALKATONE', 'GITHUB', 'AI', 'AI_CN',
       'TIKTOK', 'YOUTUBE', 'NETFLIX', 'DISNEY', 'HBO', 'PRIMEVIDEO', 'APPLETV',
       'EMBY', 'SPOTIFY', 'BAHAMUT', 'MEDIA', 'ECOMMERCE', 'GOOGLE', 'APPLE',
-      'MICROSOFT', 'ONEDRIVE', 'PAYPAL', 'GAMING', 'STEAM', 'PT', 'SPEEDTEST',
+      'MICROSOFT', 'NVIDIA', 'ONEDRIVE', 'PAYPAL', 'GAMING', 'STEAM', 'PT', 'SPEEDTEST',
     ];
     for (const key of expected) {
       assert.ok(GROUP[key] !== undefined, `GROUP.${key} should be defined`);

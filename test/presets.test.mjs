@@ -276,6 +276,48 @@ describe('all presets', () => {
     return Object.fromEntries(groups.map(group => [group.name, group.proxies]));
   }
 
+  it('sends NVIDIA downloads DIRECT in every preset', () => {
+    for (const [main, direct] of [[liteMain, GROUP.DIRECT], [defaultMain, GROUP.DIRECT],
+      [fullMain, GROUP.DIRECT], [aiMain, 'DIRECT']]) {
+      const { rules } = main(mockConfig(['JP01']), 'Profile');
+      const idx = rules.indexOf('DOMAIN-SUFFIX,download.nvidia.com,' + direct);
+      assert.ok(idx >= 0);
+      assert.ok(idx < rules.findIndex(r => r.startsWith('MATCH,')));
+    }
+  });
+
+  it('routes NVIDIA services through the NVIDIA group in default and full', () => {
+    for (const main of [defaultMain, fullMain]) {
+      const config = main(mockConfig(['JP01']), 'Profile');
+      const order = [
+        'DOMAIN-SUFFIX,download.nvidia.com,' + GROUP.DIRECT,
+        'GEOSITE,category-ai-!cn,' + GROUP.AI,
+        'GEOSITE,nvidia@cn,' + GROUP.DIRECT,
+        'AND,((GEOSITE,nvidia),(GEOSITE,cn)),' + GROUP.DIRECT,
+        'GEOSITE,nvidia,' + GROUP.NVIDIA,
+      ].map(r => config.rules.indexOf(r));
+      assert.ok(order[0] >= 0);
+      for (let i = 1; i < order.length; i++) {
+        assert.ok(order[i] > order[i - 1], 'rule order at ' + i);
+      }
+      const group = config['proxy-groups'].find(g => g.name === GROUP.NVIDIA);
+      assert.equal(group.proxies[0], GROUP.AUTO);
+      assert.equal(group.proxies[group.proxies.length - 1], GROUP.DIRECT);
+      if (main === defaultMain) {
+        assert.deepEqual(group.proxies, [GROUP.AUTO, GROUP.MANUAL, GROUP.HK, GROUP.US,
+          GROUP.JP, GROUP.SG, GROUP.TW, GROUP.KR, 'JP01', GROUP.DIRECT]);
+      }
+    }
+  });
+
+  it('keeps NVIDIA services on the fallback in lite and ai', () => {
+    for (const main of [liteMain, aiMain]) {
+      const config = main(mockConfig(['JP01']), 'Profile');
+      assert.equal(config['proxy-groups'].some(g => g.name === GROUP.NVIDIA), false);
+      assert.equal(config.rules.some(r => r.startsWith('GEOSITE,nvidia')), false);
+    }
+  });
+
   it('skips empty preferred regions with a Japan-only subscription', () => {
     for (const main of [liteMain, defaultMain, fullMain]) {
       const byName = choices(main, ['JP01']);
