@@ -14,6 +14,7 @@ import { ads } from '../modules/services/ads.js';
 import { gamesCn } from '../modules/services/games-cn.js';
 import { steamCdn } from '../modules/services/steam-cdn.js';
 import { gameDownloads } from '../modules/services/game-downloads.js';
+import { nvidiaDownload } from '../modules/services/nvidia-download.js';
 import { publicTrackers } from '../modules/services/public-trackers.js';
 import { youtube } from '../modules/services/youtube.js';
 import { appleTv } from '../modules/services/apple-tv.js';
@@ -46,6 +47,7 @@ import { twitter } from '../modules/services/twitter.js';
 import { facebook } from '../modules/services/facebook.js';
 import { apple } from '../modules/services/apple.js';
 import { microsoft } from '../modules/services/microsoft.js';
+import { nvidia } from '../modules/services/nvidia.js';
 import { google } from '../modules/services/google.js';
 import { tiktok } from '../modules/services/tiktok.js';
 import { ecommerce } from '../modules/services/ecommerce.js';
@@ -67,6 +69,7 @@ const PROFILE = {
     gamesCn,
     steamCdn,
     gameDownloads,
+    nvidiaDownload,
     publicTrackers,
     youtube,
     appleTv,
@@ -99,6 +102,7 @@ const PROFILE = {
     facebook,
     apple,
     microsoft,
+    nvidia,
     google,
     tiktok,
     ecommerce,

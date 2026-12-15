@@ -13,6 +13,7 @@ import { projectDirect } from '../modules/services/project-direct.js';
 import { gamesCn } from '../modules/services/games-cn.js';
 import { steamCdn } from '../modules/services/steam-cdn.js';
 import { gameDownloads } from '../modules/services/game-downloads.js';
+import { nvidiaDownload } from '../modules/services/nvidia-download.js';
 import { publicTrackers } from '../modules/services/public-trackers.js';
 import { youtube } from '../modules/services/youtube.js';
 import { appleTv } from '../modules/services/apple-tv.js';
@@ -41,6 +42,7 @@ const PROFILE = {
     gamesCn,
     steamCdn,
     gameDownloads,
+    nvidiaDownload,
     publicTrackers,
     youtube,
     appleTv,
