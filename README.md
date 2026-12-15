@@ -217,7 +217,7 @@ Verge 会丢弃脚本对上表字段的写入并记录警告，保存过的 tun 
 |---|---|---|
 | `🔒 Fixed Exit` | 全部原始节点，按 US、SG、JP、TW、其余排列 | `MATCH` 与 AI 规则；用户在此选定唯一出口 |
 | `🇨🇳 AI-CN` | `DIRECT` + `Fixed Exit` + 全部原始节点 | 默认直连，可手动切换 |
-| `🚀 GitHub` | `Fixed Exit` + `DIRECT` + 全部原始节点 | 默认跟随固定出口，可单独切换 |
+| `GitHub` | `Fixed Exit` + `DIRECT` + 全部原始节点 | 默认跟随固定出口，可单独切换 |
 | `Ⓜ️ Microsoft Services` | `DIRECT` + `Fixed Exit` + 全部原始节点 | 默认直连，可手动切换 |
 | `🍎 Apple Services` | `DIRECT` + `Fixed Exit` + 全部原始节点 | 默认直连，可手动切换 |
 
