@@ -225,6 +225,8 @@ Verge 会丢弃脚本对上表字段的写入并记录警告，保存过的 tun 
 
 ### 规则
 
+`Project_Direct_Domain` 和 `Project_AI_CN_Domain` 每小时从 GitHub Raw 更新，客户端需能访问 `raw.githubusercontent.com`。第三方规则集每 8 小时更新一次，与 GeoIP、GeoSite 和策略组图标一样通过 `cdn.jsdelivr.net` 下载。
+
 | 类别 | 规则 | 目标 |
 |---|---|---|
 | 广告 | `GEOSITE(category-ads-all)`（`default` / `full`） | `Ad Block` |

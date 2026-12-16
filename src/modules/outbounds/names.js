@@ -129,7 +129,7 @@ export const REGION_GROUP = {
 };
 
 export const QURE_BASE =
-  'https://testingcf.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/';
+  'https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/';
 
 export const GROUP_ORDER = Object.values(GROUP);
 

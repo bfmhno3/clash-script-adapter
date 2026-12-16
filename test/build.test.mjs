@@ -102,8 +102,8 @@ test('built bundles generate sound, platform-correct configs in a vm', () => {
 
     const direct = preset === 'ai' ? 'DIRECT' : GROUP.DIRECT;
     assert.deepEqual(config['geox-url'], {
-      geoip: 'https://testingcf.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@release/geoip.dat',
-      geosite: 'https://testingcf.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@release/geosite.dat',
+      geoip: 'https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@release/geoip.dat',
+      geosite: 'https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@release/geosite.dat',
     }, name);
     assert.equal('geo-url' in config, false, name);
     const providers = config['rule-providers'];

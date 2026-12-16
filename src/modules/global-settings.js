@@ -21,8 +21,8 @@ export function buildGlobalSettings(platform, logger = null) {
     'geo-auto-update': true,
     'geo-update-interval': 24,
     'geox-url': {
-      geoip: 'https://testingcf.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@release/geoip.dat',
-      geosite: 'https://testingcf.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@release/geosite.dat',
+      geoip: 'https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@release/geoip.dat',
+      geosite: 'https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@release/geosite.dat',
     },
     'global-ua': 'clash.meta',
     'etag-support': true,

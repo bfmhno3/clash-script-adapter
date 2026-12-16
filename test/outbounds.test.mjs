@@ -12,7 +12,7 @@ import { PROFILE as FULL } from '../src/presets/full.js';
 import { PROFILE as LITE } from '../src/presets/lite.js';
 import { MINIMAL, renderProfile, withoutServices } from './helpers/profile.mjs';
 
-const ICON_URL = /^https:\/\/testingcf\.jsdelivr\.net\/gh\/Koolson\/Qure@master\/IconSet\/Color\/[A-Za-z0-9_+]+\.png$/;
+const ICON_URL = /^https:\/\/cdn\.jsdelivr\.net\/gh\/Koolson\/Qure@master\/IconSet\/Color\/[A-Za-z0-9_+]+\.png$/;
 
 describe('GROUP constants', () => {
   it('contains all expected group names', () => {
