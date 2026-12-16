@@ -485,16 +485,16 @@ describe('collectRuleProviders', () => {
     return collectRuleProviders(entries);
   };
 
-  it('loads project domain lists over HTTP without inline payloads', () => {
+  it('refreshes project domain lists hourly from GitHub Raw', () => {
     const providers = collectRuleProviders(collectRuleEntries([projectDirect, aiCn], fullFeatures, 'linux'));
     for (const [name, file] of [
       ['Project_Direct_Domain', 'direct.list'],
       ['Project_AI_CN_Domain', 'ai-cn.list'],
     ]) {
       assert.deepEqual(providers[name], {
-        type: 'http', behavior: 'domain', format: 'text', interval: 28800,
+        type: 'http', behavior: 'domain', format: 'text', interval: 3600,
         path: `./rulesets/${name}.list`,
-        url: `https://testingcf.jsdelivr.net/gh/bfmhno3/clash-script-adapter@main/rules/${file}`,
+        url: `https://raw.githubusercontent.com/bfmhno3/clash-script-adapter/main/rules/${file}`,
       });
     }
   });
@@ -513,16 +513,15 @@ describe('collectRuleProviders', () => {
       assert.ok(provider.format, `${name}: format`);
       assert.ok(provider.url, `${name}: url`);
       assert.ok(provider.path, `${name}: path`);
-      assert.equal(provider.interval, 28800, `${name}: interval`);
+      assert.ok(provider.interval > 0, `${name}: interval`);
     }
   });
 
-  it('provider URLs avoid gh-proxy rate limiting', () => {
+  it('refreshes third-party rules every eight hours via the standard CDN', () => {
     for (const [name, provider] of Object.entries(union())) {
-      assert.ok(
-        !provider.url.startsWith('https://gh-proxy.com/'),
-        `${name}: URL should not use gh-proxy, got ${provider.url}`
-      );
+      if (name.startsWith('Project_')) continue;
+      assert.ok(provider.url.startsWith('https://cdn.jsdelivr.net/gh/'), name);
+      assert.equal(provider.interval, 28800, `${name}: interval`);
     }
   });
 

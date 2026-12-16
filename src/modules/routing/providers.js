@@ -1,5 +1,6 @@
 const GITHUB_RAW = 'https://raw.githubusercontent.com/';
-const JSDELIVR_GH = 'https://testingcf.jsdelivr.net/gh/';
+const PROJECT_RULES = GITHUB_RAW + 'bfmhno3/clash-script-adapter/main/rules/';
+const JSDELIVR_GH = 'https://cdn.jsdelivr.net/gh/';
 
 function mirror(url) {
   if (!url.startsWith(GITHUB_RAW)) return url;
@@ -17,12 +18,12 @@ export function domainRuleSet(name, url) {
     name,
     behavior: 'domain',
     ext: url.endsWith('.list') ? 'list' : 'mrs',
-    url: mirror(url),
+    url,
   };
 }
 
 export function ipRuleSet(name, url) {
-  return { name, behavior: 'ipcidr', ext: 'mrs', url: mirror(url) };
+  return { name, behavior: 'ipcidr', ext: 'mrs', url };
 }
 
 /**
@@ -38,13 +39,14 @@ export function collectRuleProviders(
     if (!provider || Object.prototype.hasOwnProperty.call(result, provider.name)) {
       continue;
     }
+    const isProject = provider.url.startsWith(PROJECT_RULES);
     result[provider.name] = {
       type: 'http',
       behavior: provider.behavior,
       format: provider.ext === 'list' ? 'text' : 'mrs',
-      url: provider.url,
+      url: isProject ? provider.url : mirror(provider.url),
       path: rulesetPath + '/' + provider.name + '.' + provider.ext,
-      interval: 28800,
+      interval: isProject ? 3600 : 28800,
     };
   }
 
